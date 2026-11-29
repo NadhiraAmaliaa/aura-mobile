@@ -120,7 +120,10 @@ class NotificationDeepLinkHandler extends _$NotificationDeepLinkHandler {
       }
       return;
     }
-    if (!ref.read(offlineBootstrapProvider).hasValue) {
+    if (!isOfflineBootstrapReady(
+      ref.read(offlineBootstrapProvider),
+      userId: session.user.id,
+    )) {
       if (kDebugMode) {
         debugPrint('[FCM][tap] deferred: bootstrap not ready yet');
       }

@@ -7,6 +7,18 @@ import '../../features/auth/presentation/providers/current_user_provider.dart';
 
 part 'offline_bootstrap_provider.g.dart';
 
+/// Whether the offline bootstrap has genuinely completed for [userId].
+///
+/// `hasValue` alone is not enough: Riverpod keeps the previous value while the
+/// bootstrap re-runs for a newly authenticated user, and a router redirect
+/// triggered by the auth change can run before the bootstrap has even been
+/// rebuilt, still showing the signed-out result. Requiring a settled, error-free
+/// value prepared for this exact user rules out both.
+bool isOfflineBootstrapReady(
+  AsyncValue<int?> bootstrap, {
+  required int userId,
+}) => !bootstrap.isLoading && !bootstrap.hasError && bootstrap.value == userId;
+
 /// Prepares the minimum offline dataset a freshly-authenticated user needs to
 /// open the Attendance flow without connectivity:
 ///
@@ -27,22 +39,34 @@ part 'offline_bootstrap_provider.g.dart';
 ///
 /// The bootstrap is strictly scoped to [currentUserIdProvider]: it never reads
 /// or writes another user's cache, and it re-runs when the active user changes.
+///
+/// The resolved value is the id of the user the dataset was prepared for
+/// (`null` while signed out), so readiness can be checked against the session
+/// that is actually active — see [isOfflineBootstrapReady].
 @Riverpod(keepAlive: true)
 class OfflineBootstrap extends _$OfflineBootstrap {
   @override
-  Future<void> build() async {
+  Future<int?> build() async {
     final userId = ref.watch(currentUserIdProvider);
     // Unauthenticated: nothing to prepare. The router keeps the user on login.
-    if (userId == null) return;
+    if (userId == null) return null;
     await _prepare(userId);
+    return userId;
   }
 
   /// Re-runs the bootstrap for the current user after a failure.
+  ///
+  /// Ignored while an attempt is already in flight (including a pending
+  /// automatic retry), so repeated taps never start parallel fetches.
   Future<void> retry() async {
+    if (state.isLoading) return;
     final userId = ref.read(currentUserIdProvider);
     if (userId == null) return;
     state = const AsyncLoading();
-    state = await AsyncValue.guard(() => _prepare(userId));
+    state = await AsyncValue.guard(() async {
+      await _prepare(userId);
+      return userId;
+    });
   }
 
   Future<void> _prepare(int userId) async {

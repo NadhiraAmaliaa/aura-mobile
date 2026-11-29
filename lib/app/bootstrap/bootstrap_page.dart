@@ -10,6 +10,9 @@ import 'offline_bootstrap_provider.dart';
 /// — typically because the device is offline on a fresh login — it surfaces a
 /// clear setup/retry message here, during the online login/bootstrap stage,
 /// rather than letting the user discover it later inside the Attendance flow.
+///
+/// Loading wins over error: Riverpod keeps the last error while a retry (manual
+/// or automatic) is in flight, and that attempt must read as progress.
 class BootstrapPage extends ConsumerWidget {
   const BootstrapPage({super.key});
 
@@ -17,15 +20,14 @@ class BootstrapPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final bootstrap = ref.watch(offlineBootstrapProvider);
+    final failed = bootstrap.hasError && !bootstrap.isLoading;
 
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: bootstrap.hasError
-                ? _Failure(theme: theme)
-                : _Preparing(theme: theme),
+            child: failed ? _Failure(theme: theme) : _Preparing(theme: theme),
           ),
         ),
       ),

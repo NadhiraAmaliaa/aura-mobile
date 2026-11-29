@@ -45,25 +45,33 @@ GoRouter router(Ref ref) {
       final auth = ref.read(authProvider);
       final location = state.matchedLocation;
 
-      // Session still resolving on cold start -> hold on the splash.
+      // Session still resolving on cold start -> hold on the splash. A restore
+      // that failed outright (e.g. unreadable secure storage) also holds here:
+      // it is neither signed in nor signed out, and the splash offers a retry.
       if (auth.isLoading || !auth.hasValue) {
         return location == RoutePaths.splash ? null : RoutePaths.splash;
       }
 
-      final isAuthenticated = auth.value is Authenticated;
+      final session = auth.value;
       final atLogin = location == RoutePaths.login;
       final atSplash = location == RoutePaths.splash;
       final atBootstrap = location == RoutePaths.bootstrap;
 
-      if (!isAuthenticated) {
+      if (session is! Authenticated) {
         return atLogin ? null : RoutePaths.login;
       }
 
       // Authenticated, but the minimum offline dataset must be prepared before
       // the app is usable. Hold on the bootstrap page (spinner / retry) until
-      // it is ready for this user.
+      // it has completed for this user.
       final bootstrap = ref.read(offlineBootstrapProvider);
-      if (!bootstrap.hasValue || bootstrap.hasError) {
+      if (!isOfflineBootstrapReady(bootstrap, userId: session.user.id)) {
+        // After a cold-start restore the splash simply stays up while the
+        // bootstrap runs (usually an instant cache hit), instead of flashing a
+        // second loading page; it only gives way to the bootstrap page if
+        // preparation actually fails.
+        final failed = bootstrap.hasError && !bootstrap.isLoading;
+        if (atSplash && !failed) return null;
         return atBootstrap ? null : RoutePaths.bootstrap;
       }
 
