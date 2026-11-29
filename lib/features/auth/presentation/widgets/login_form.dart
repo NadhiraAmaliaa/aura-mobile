@@ -5,8 +5,10 @@ import '../../../../core/error/app_exception.dart';
 import '../../data/models/university_model.dart';
 import '../providers/login_notifier.dart';
 import '../providers/university_providers.dart';
+import 'login_style.dart';
+import 'university_picker.dart';
 
-/// The login form: university dropdown + NIM + password, wired to
+/// The login form: university picker + NIM + password, wired to
 /// [LoginNotifier]. Stateful so it can own the text controllers, the selected
 /// university, and the password-visibility toggle.
 class LoginForm extends ConsumerStatefulWidget {
@@ -74,53 +76,53 @@ class _LoginFormState extends ConsumerState<LoginForm> {
             onChanged: (id) => setState(() => _universityId = id),
             onRetry: () => ref.invalidate(universitiesProvider),
           ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _nimController,
-            enabled: !isSubmitting,
-            textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(
-              labelText: 'Username (NIM)',
-              prefixIcon: Icon(Icons.badge_outlined),
-            ),
-            validator: (value) => (value == null || value.trim().isEmpty)
-                ? 'Please enter your NIM.'
-                : null,
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _passwordController,
-            enabled: !isSubmitting,
-            obscureText: _obscurePassword,
-            textInputAction: TextInputAction.done,
-            onFieldSubmitted: (_) => isSubmitting ? null : _submit(),
-            decoration: InputDecoration(
-              labelText: 'Password',
-              prefixIcon: const Icon(Icons.lock_outline),
-              suffixIcon: IconButton(
-                icon: Icon(
-                  _obscurePassword
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                ),
-                onPressed: () =>
-                    setState(() => _obscurePassword = !_obscurePassword),
+          const SizedBox(height: _fieldGap),
+          Semantics(
+            label: 'Username (NIM)',
+            child: TextFormField(
+              controller: _nimController,
+              enabled: !isSubmitting,
+              textInputAction: TextInputAction.next,
+              decoration: InputDecoration(
+                hint: _Placeholder('Username (NIM)', enabled: !isSubmitting),
+                prefixIcon: const _FieldIcon(Icons.badge_outlined),
               ),
+              validator: (value) => (value == null || value.trim().isEmpty)
+                  ? 'Please enter your NIM.'
+                  : null,
             ),
-            validator: (value) => (value == null || value.isEmpty)
-                ? 'Please enter your password.'
-                : null,
+          ),
+          const SizedBox(height: _fieldGap),
+          Semantics(
+            label: 'Password',
+            child: TextFormField(
+              controller: _passwordController,
+              enabled: !isSubmitting,
+              obscureText: _obscurePassword,
+              textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) => isSubmitting ? null : _submit(),
+              decoration: InputDecoration(
+                hint: _Placeholder('Password', enabled: !isSubmitting),
+                prefixIcon: const _FieldIcon(Icons.lock_outline_rounded),
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
+                ),
+              ),
+              validator: (value) => (value == null || value.isEmpty)
+                  ? 'Please enter your password.'
+                  : null,
+            ),
           ),
           const SizedBox(height: 24),
-          FilledButton(
+          _LoginButton(
+            busy: isSubmitting,
             onPressed: isSubmitting ? null : _submit,
-            child: isSubmitting
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Log in'),
           ),
         ],
       ),
@@ -128,8 +130,146 @@ class _LoginFormState extends ConsumerState<LoginForm> {
   }
 }
 
-/// University dropdown that reflects the loading/error/data states of
-/// [universitiesProvider].
+/// Space between two fields.
+const double _fieldGap = 14;
+
+/// A field's name, shown inside it in place of the empty value; it never
+/// floats. Screen readers skip it and hear the [Semantics] label around the
+/// field instead, which stays when the field is filled.
+class _Placeholder extends StatelessWidget {
+  const _Placeholder(this.text, {required this.enabled});
+
+  final String text;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: LoginStyle.placeholder(enabled: enabled),
+    ),
+  );
+}
+
+/// A field's leading icon, set on a compact soft-blue rounded square. Its
+/// colour comes from the decorator, so it dims with the field while a login
+/// is in flight.
+class _FieldIcon extends StatelessWidget {
+  const _FieldIcon(this.icon);
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(start: 9, end: 14),
+    // The decorator gives its prefix icon a 48dp minimum height; centring
+    // the tile keeps it square instead of stretching it to that height.
+    child: Center(
+      widthFactor: 1,
+      heightFactor: 1,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: LoginStyle.iconTile,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: SizedBox.square(dimension: 36, child: Icon(icon, size: 20)),
+      ),
+    ),
+  );
+}
+
+/// The wide navy pill: a [FilledButton] (focus, keyboard and semantics
+/// included) laid over the gradient, with a soft shadow beneath it.
+class _LoginButton extends StatelessWidget {
+  const _LoginButton({required this.busy, required this.onPressed});
+
+  final bool busy;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const ShapeDecoration(
+        shape: StadiumBorder(),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            LoginStyle.buttonTop,
+            Color(0xFF144A82),
+            LoginStyle.buttonBottom,
+          ],
+          stops: [0, 0.5, 1],
+        ),
+        shadows: [
+          BoxShadow(
+            color: Color(0x471E558D),
+            blurRadius: 18,
+            offset: Offset(0, 8),
+          ),
+          BoxShadow(
+            color: Color(0x1F1E558D),
+            blurRadius: 4,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: Colors.transparent,
+          disabledBackgroundColor: Colors.transparent,
+          foregroundColor: Colors.white,
+          disabledForegroundColor: Colors.white,
+          shadowColor: Colors.transparent,
+          minimumSize: const Size.fromHeight(54),
+          shape: const StadiumBorder(),
+        ),
+        child: busy
+            ? const SizedBox(
+                height: 20,
+                width: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Styled here, not via ButtonStyle.textStyle, so the label
+                  // keeps the theme's font. Flexible, so very large text
+                  // shortens the label rather than overflowing the pill.
+                  Flexible(
+                    child: Text(
+                      'Log in',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: 10),
+                  Icon(Icons.arrow_forward_rounded, size: 22),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+/// The University field, reflecting the loading/error/data states of
+/// [universitiesProvider]. Once the list is in, tapping it opens the
+/// searchable university picker; while loading, after a failure, or when no
+/// university is open for login, it says so, with the spinner or a Retry
+/// button where the chevron sits.
+///
+/// It validates in every state, so the form never submits without a
+/// university.
 class _UniversityField extends StatelessWidget {
   const _UniversityField({
     required this.universitiesAsync,
@@ -145,54 +285,197 @@ class _UniversityField extends StatelessWidget {
   final ValueChanged<int?> onChanged;
   final VoidCallback onRetry;
 
+  static const _noneOpen = 'No universities are available for login right now.';
+
   @override
   Widget build(BuildContext context) {
-    return universitiesAsync.when(
-      loading: () => const InputDecorator(
-        decoration: InputDecoration(
-          labelText: 'University',
-          prefixIcon: Icon(Icons.school_outlined),
-        ),
-        child: SizedBox(
-          height: 20,
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: SizedBox(
-              height: 16,
-              width: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
+    return FormField<int>(
+      initialValue: value,
+      validator: (selected) =>
+          selected == null ? 'Please select your university.' : null,
+      builder: (field) => universitiesAsync.when(
+        loading: () => _UniversityStatus(
+          errorText: field.errorText,
+          trailing: const Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                semanticsLabel: 'Loading universities',
+              ),
             ),
           ),
         ),
-      ),
-      error: (_, _) => InputDecorator(
-        decoration: const InputDecoration(
-          labelText: 'University',
-          prefixIcon: Icon(Icons.school_outlined),
+        error: (_, _) => _UniversityStatus(
           errorText: 'Could not load universities.',
+          trailing: _RetryButton(onRetry),
         ),
-        child: Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(onPressed: onRetry, child: const Text('Retry')),
+        data: (universities) => universities.isEmpty
+            ? _UniversityStatus(
+                message: _noneOpen,
+                // The reason turns into the error when they try to log in.
+                errorText: field.hasError ? _noneOpen : null,
+                trailing: _RetryButton(onRetry),
+              )
+            : _UniversityPickerField(
+                universities: universities,
+                selected: field.value,
+                enabled: enabled,
+                errorText: field.errorText,
+                onPicked: (id) {
+                  field.didChange(id);
+                  onChanged(id);
+                },
+              ),
+      ),
+    );
+  }
+}
+
+/// The University field while there is nothing to pick from.
+class _UniversityStatus extends StatelessWidget {
+  const _UniversityStatus({
+    required this.trailing,
+    this.message,
+    this.errorText,
+  });
+
+  final Widget trailing;
+  final String? message;
+  final String? errorText;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'University',
+    child: InputDecorator(
+      isEmpty: true,
+      decoration: InputDecoration(
+        hint: const _Placeholder('University', enabled: true),
+        prefixIcon: const _FieldIcon(Icons.school_outlined),
+        suffixIcon: trailing,
+        helperText: message,
+        helperMaxLines: 3,
+        errorText: errorText,
+      ),
+      child: const _UniversityName(null, enabled: true),
+    ),
+  );
+}
+
+class _RetryButton extends StatelessWidget {
+  const _RetryButton(this.onRetry);
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(end: 6),
+    child: TextButton(onPressed: onRetry, child: const Text('Retry')),
+  );
+}
+
+/// The University field once the list is in: looks like the other fields,
+/// shows the chosen university, and opens the picker below itself when
+/// tapped.
+class _UniversityPickerField extends StatefulWidget {
+  const _UniversityPickerField({
+    required this.universities,
+    required this.selected,
+    required this.enabled,
+    required this.errorText,
+    required this.onPicked,
+  });
+
+  final List<University> universities;
+  final int? selected;
+  final bool enabled;
+  final String? errorText;
+  final ValueChanged<int> onPicked;
+
+  @override
+  State<_UniversityPickerField> createState() => _UniversityPickerFieldState();
+}
+
+class _UniversityPickerFieldState extends State<_UniversityPickerField> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    String? name;
+    for (final university in widget.universities) {
+      if (university.id == widget.selected) name = university.name;
+    }
+
+    return UniversityPicker(
+      universities: widget.universities,
+      selected: widget.selected,
+      enabled: widget.enabled,
+      // Closed without choosing: nothing is reported, the choice stays.
+      onSelected: widget.onPicked,
+      builder: (context, open, toggle) => Semantics(
+        container: true,
+        button: true,
+        enabled: widget.enabled,
+        expanded: open,
+        label: 'University',
+        value: name,
+        child: InkWell(
+          onTap: toggle,
+          onFocusChange: (focused) => setState(() => _focused = focused),
+          borderRadius: BorderRadius.circular(LoginStyle.fieldRadius),
+          // Ink would sit under the field's fill; the field's own border
+          // shows focus and an open list instead.
+          splashFactory: NoSplash.splashFactory,
+          highlightColor: Colors.transparent,
+          hoverColor: Colors.transparent,
+          focusColor: Colors.transparent,
+          child: InputDecorator(
+            isEmpty: name == null,
+            isFocused: open || _focused,
+            decoration: InputDecoration(
+              enabled: widget.enabled,
+              hint: _Placeholder('University', enabled: widget.enabled),
+              prefixIcon: const _FieldIcon(Icons.school_outlined),
+              // Points up while the list is open below.
+              suffixIcon: AnimatedRotation(
+                turns: open ? 0.5 : 0,
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                child: const Icon(Icons.keyboard_arrow_down_rounded, size: 26),
+              ),
+              errorText: widget.errorText,
+            ),
+            child: _UniversityName(name, enabled: widget.enabled),
+          ),
         ),
       ),
-      data: (universities) => DropdownButtonFormField<int>(
-        initialValue: value,
-        isExpanded: true,
-        decoration: const InputDecoration(
-          labelText: 'University',
-          prefixIcon: Icon(Icons.school_outlined),
-        ),
-        items: [
-          for (final university in universities)
-            DropdownMenuItem<int>(
-              value: university.id,
-              child: Text(university.name, overflow: TextOverflow.ellipsis),
-            ),
-        ],
-        onChanged: enabled ? onChanged : null,
-        validator: (selected) =>
-            selected == null ? 'Please select your university.' : null,
+    );
+  }
+}
+
+/// The chosen university's name, on one line like a typed value. Read out
+/// as the field's value instead.
+class _UniversityName extends StatelessWidget {
+  const _UniversityName(this.name, {required this.enabled});
+
+  final String? name;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyLarge!;
+    return ExcludeSemantics(
+      child: Text(
+        // A space, not '', while empty: an empty line has no baseline, and
+        // the placeholder lines up with this one.
+        name ?? ' ',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: enabled
+            ? style
+            : style.copyWith(color: LoginStyle.ink.withValues(alpha: 0.5)),
       ),
     );
   }

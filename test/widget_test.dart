@@ -48,8 +48,8 @@ class _FakeAuthRepository implements AuthRepository {
   Future<ApiResult<UserModel>> deleteAvatar() => throw UnimplementedError();
 }
 
-/// Returns an empty list synchronously so the dropdown resolves to its data
-/// state (no infinite spinner) and `pumpAndSettle` can settle.
+/// Returns an empty list synchronously so the university field resolves to
+/// its data state (no infinite spinner) and `pumpAndSettle` can settle.
 class _FakeLookupRepository implements LookupRepository {
   @override
   Future<ApiResult<List<University>>> universities() async =>
