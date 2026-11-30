@@ -80,25 +80,43 @@ GoRouter router(Ref ref) {
       return null;
     },
     routes: [
+      // The startup hand-offs (splash, login, bootstrap, Home) cross-fade; see
+      // _StartupPage.
       GoRoute(
         path: RoutePaths.splash,
         name: RouteNames.splash,
-        builder: (context, state) => const SplashPage(),
+        pageBuilder: (context, state) => _StartupPage(
+          key: state.pageKey,
+          name: state.name,
+          child: const SplashPage(),
+        ),
       ),
       GoRoute(
         path: RoutePaths.login,
         name: RouteNames.login,
-        builder: (context, state) => const LoginScreen(),
+        pageBuilder: (context, state) => _StartupPage(
+          key: state.pageKey,
+          name: state.name,
+          child: const LoginScreen(),
+        ),
       ),
       GoRoute(
         path: RoutePaths.bootstrap,
         name: RouteNames.bootstrap,
-        builder: (context, state) => const BootstrapPage(),
+        pageBuilder: (context, state) => _StartupPage(
+          key: state.pageKey,
+          name: state.name,
+          child: const BootstrapPage(),
+        ),
       ),
       GoRoute(
         path: RoutePaths.home,
         name: RouteNames.home,
-        builder: (context, state) => const HomeScreen(),
+        pageBuilder: (context, state) => _StartupPage(
+          key: state.pageKey,
+          name: state.name,
+          child: const HomeScreen(),
+        ),
       ),
       GoRoute(
         path: RoutePaths.attendance,
@@ -176,4 +194,61 @@ GoRouter router(Ref ref) {
       ),
     ],
   );
+}
+
+/// How long a startup hand-off takes: short enough not to slow startup down.
+const _startupFade = Duration(milliseconds: 200);
+
+/// The page of a startup hand-off route (splash, login, bootstrap, Home).
+///
+/// Its route fades in over the one it replaces instead of the platform push
+/// (a slide on iOS, a 450ms fade-forward on Android), so leaving the splash —
+/// which matches the native launch screen — reads as one continuous screen.
+/// Everything else is a regular Material page route; in particular a page
+/// later pushed on top (Home → Profile, Attendance, Leave) still moves it out
+/// with the platform transition, exactly as with a [MaterialPage].
+class _StartupPage extends Page<void> {
+  const _StartupPage({required this.child, super.key, super.name});
+
+  final Widget child;
+
+  @override
+  Route<void> createRoute(BuildContext context) => _StartupPageRoute(this);
+}
+
+class _StartupPageRoute extends PageRoute<void>
+    with MaterialRouteTransitionMixin<void> {
+  _StartupPageRoute(_StartupPage page) : super(settings: page);
+
+  @override
+  Widget buildContent(BuildContext context) => (settings as _StartupPage).child;
+
+  @override
+  bool get maintainState => true;
+
+  @override
+  Duration get transitionDuration => _startupFade;
+
+  @override
+  Duration get reverseTransitionDuration => _startupFade;
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return FadeTransition(
+      opacity: CurveTween(curve: Curves.easeOut).animate(animation),
+      // The platform transition, with its entrance already complete, still
+      // handles this page being covered by one pushed on top.
+      child: super.buildTransitions(
+        context,
+        kAlwaysCompleteAnimation,
+        secondaryAnimation,
+        child,
+      ),
+    );
+  }
 }

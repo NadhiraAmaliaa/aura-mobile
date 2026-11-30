@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modify this file to customize your launch splash screen -->
+<!-- Launch screen: AURA's pale blue with the logo centred at 153x80dp, the
+     same size and position as the Flutter splash (lib/app/startup_view.dart),
+     so the hand-off to Flutter's first frame is not visible. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@android:color/white" />
-
-    <!-- You can insert your own image assets here -->
-    <!-- <item>
-        <bitmap
-            android:gravity="center"
-            android:src="@mipmap/launch_image" />
-    </item> -->
+    <item android:drawable="@color/splash_background" />
+    <item
+        android:width="153dp"
+        android:height="80dp"
+        android:drawable="@drawable/splash_logo"
+        android:gravity="center" />
 </layer-list>

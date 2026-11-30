@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:aura_mobile/app/bootstrap/bootstrap_page.dart';
 import 'package:aura_mobile/app/router/app_router.dart';
 import 'package:aura_mobile/app/router/routes.dart';
+import 'package:aura_mobile/app/splash_page.dart';
 import 'package:aura_mobile/core/error/app_exception.dart';
 import 'package:aura_mobile/core/network/api_result.dart';
 import 'package:aura_mobile/features/attendance/data/attendance_providers.dart';
@@ -16,6 +18,7 @@ import 'package:aura_mobile/features/auth/presentation/providers/auth_notifier.d
 import 'package:aura_mobile/features/auth/presentation/providers/university_providers.dart';
 import 'package:aura_mobile/features/auth/presentation/screens/login_screen.dart';
 import 'package:aura_mobile/features/home/presentation/screens/home_screen.dart';
+import 'package:aura_mobile/features/leave/presentation/screens/leave_landing_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,7 +30,9 @@ import '../startup_test_support.dart';
 // repository, attendance repository, on-device caches) and the destination
 // screens' own data are faked.
 
-const _preparing = 'Menyiapkan data offline…';
+/// The startup progress bar: shown once startup runs past half a second, or
+/// at once while a retry runs.
+final _progressBar = find.byType(LinearProgressIndicator);
 const _bootstrapFailed = 'Gagal menyiapkan data offline';
 const _sessionFailed = 'Gagal memuat sesi';
 const _retry = 'Coba Lagi';
@@ -241,7 +246,7 @@ void main() {
       expect(attendance.dashboardCalls, 1);
       expect(app.visited, isNot(contains(RoutePaths.home)));
       expect(app.location, RoutePaths.splash);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(_progressBar, findsOneWidget);
       expect(find.byType(HomeScreen), findsNothing);
 
       attendance.gate!.complete();
@@ -272,7 +277,9 @@ void main() {
 
         expect(app.visited, isNot(contains(RoutePaths.home)));
         expect(app.location, RoutePaths.bootstrap);
-        expect(find.text(_preparing), findsOneWidget);
+        expect(find.byType(BootstrapPage), findsOneWidget);
+        expect(_progressBar, findsOneWidget);
+        expect(find.text(_bootstrapFailed), findsNothing);
 
         attendance.gate!.complete();
         await _advance(tester);
@@ -328,7 +335,9 @@ void main() {
         await tester.tap(find.text(_retry), warnIfMissed: false);
         await tester.pump();
 
-        expect(find.text(_preparing), findsOneWidget);
+        // Progress at once: the user is knowingly waiting on the retry.
+        expect(find.byType(BootstrapPage), findsOneWidget);
+        expect(_progressBar, findsOneWidget);
         expect(find.text(_bootstrapFailed), findsNothing);
         expect(find.text(_retry), findsNothing);
         expect(attendance.dashboardCalls, 2, reason: 'one retry, not two');
@@ -363,7 +372,7 @@ void main() {
       // First attempt failed; retries 1 (300ms) and 2 (600ms) are pending.
       expect(attendance.dashboardCalls, 1);
       expect(app.location, RoutePaths.bootstrap);
-      expect(find.text(_preparing), findsOneWidget);
+      expect(_progressBar, findsOneWidget);
       expect(find.text(_bootstrapFailed), findsNothing);
 
       await tester.pump(const Duration(milliseconds: 300));
@@ -399,16 +408,16 @@ void main() {
         expect(auth.loggedOut, isFalse);
         expect(auth.token, 'valid-token');
         expect(find.text(_sessionFailed), findsOneWidget);
-        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(_progressBar, findsNothing);
 
-        // Retry: progress while the session resolves, then into the app.
+        // Retry: progress at once while the session resolves, then the app.
         auth.tokenGate = Completer();
         await tester.tap(find.text(_retry));
         await tester.pump();
         await tester.pump();
 
         expect(find.text(_sessionFailed), findsNothing);
-        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        expect(_progressBar, findsOneWidget);
 
         auth.tokenGate!.complete();
         await _advance(tester);
@@ -429,7 +438,7 @@ void main() {
 
       expect(auth.tokenReads, 1);
       expect(find.text(_sessionFailed), findsNothing);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(_progressBar, findsOneWidget);
 
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
@@ -445,5 +454,63 @@ void main() {
       expect(find.text(_retry), findsOneWidget);
       expect(auth.loggedOut, isFalse);
     });
+  });
+
+  group('Startup transitions', () {
+    testWidgets('leaving the splash is a quick cross-fade, without a slide', (
+      tester,
+    ) async {
+      final app = await _pumpApp(tester, auth: FakeAuthRepository());
+      // No stored token: the session resolves and Login starts to come in.
+      await tester.pump();
+      await tester.pump();
+      expect(app.location, RoutePaths.login);
+      await tester.pump(const Duration(milliseconds: 100));
+
+      // Half-way: Login fades in over the splash, in place.
+      expect(find.byType(SplashPage), findsOneWidget);
+      expect(tester.getTopLeft(find.byType(LoginScreen)), Offset.zero);
+      final fades = tester.widgetList<FadeTransition>(
+        find.ancestor(
+          of: find.byType(LoginScreen),
+          matching: find.byType(FadeTransition),
+        ),
+      );
+      expect(
+        fades.any((fade) => fade.opacity.value > 0 && fade.opacity.value < 1),
+        isTrue,
+      );
+
+      // Done after 200ms, where the platform push would still be running.
+      await tester.pump(const Duration(milliseconds: 120));
+      await tester.pump();
+      expect(find.byType(SplashPage), findsNothing);
+      expect(find.byType(LoginScreen), findsOneWidget);
+    });
+
+    testWidgets(
+      'Home still moves out with the platform transition for a menu',
+      (tester) async {
+        final app = await _pumpApp(
+          tester,
+          auth: FakeAuthRepository(token: 'valid-token'),
+          caches: warmStartupCaches(),
+        );
+        await _advance(tester);
+        expect(app.location, RoutePaths.home);
+        expect(tester.getTopLeft(find.byType(HomeScreen)).dx, 0);
+
+        // As the menu does: push a feature page on top of Home.
+        unawaited(app.container.read(routerProvider).push(RoutePaths.leave));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 150));
+
+        // Covered mid-way, Home slides out as it did as a plain MaterialPage.
+        expect(tester.getTopLeft(find.byType(HomeScreen)).dx, lessThan(0));
+
+        await _advance(tester);
+        expect(find.byType(LeaveLandingScreen), findsOneWidget);
+      },
+    );
   });
 }
