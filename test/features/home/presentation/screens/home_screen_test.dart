@@ -13,8 +13,10 @@ import 'package:aura_mobile/features/auth/data/models/user_model.dart';
 import 'package:aura_mobile/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:aura_mobile/features/auth/presentation/providers/auth_state.dart';
 import 'package:aura_mobile/features/home/presentation/screens/home_screen.dart';
+import 'package:aura_mobile/features/home/presentation/widgets/home_artwork.dart';
 import 'package:aura_mobile/features/home/presentation/widgets/home_header.dart';
 import 'package:aura_mobile/features/home/presentation/widgets/home_overview_card.dart';
+import 'package:aura_mobile/shared/theme/system_bars.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -910,4 +912,103 @@ void main() {
       greaterThan(tester.getRect(find.text('--:--')).right),
     );
   });
+
+  testWidgets('keeps the system bars clear, like the launch screen', (
+    tester,
+  ) async {
+    await _pumpHome(tester);
+    final bars = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+      find.descendant(
+        of: find.byType(HomeScreen),
+        matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+      ),
+    );
+    expect(bars.value, auraSystemBars);
+  });
+
+  group('Pictures', () {
+    setUp(_clearImages);
+    tearDown(_clearImages);
+
+    for (final (width, textScale) in [
+      (320.0, 1.0),
+      (390.0, 1.0),
+      (430.0, 2.0),
+      (768.0, 1.0),
+    ]) {
+      testWidgets('prepared during startup, all show in the first frame '
+          '(${width}dp, text x$textScale)', (tester) async {
+        await _prepareArtwork(tester, width: width);
+        await _pumpHome(
+          tester,
+          width: width,
+          textScale: textScale,
+          settle: false,
+        );
+
+        final pictures = tester.widgetList<RawImage>(_pictures).toList();
+        // The building twice (tinted, and its sign), two clouds, the logo
+        // and three menu pictures.
+        expect(pictures, hasLength(8));
+        for (final picture in pictures) {
+          expect(picture.image, isNotNull);
+        }
+        // Already decoded, so nothing fades in.
+        expect(_fades, findsNothing);
+      });
+    }
+
+    testWidgets('a picture still loading when Home opens fades in', (
+      tester,
+    ) async {
+      await _pumpHome(tester, settle: false);
+      expect(_fades, findsNWidgets(8));
+      for (final fade in tester.widgetList<AnimatedOpacity>(_fades)) {
+        expect(fade.opacity, 0);
+      }
+
+      await tester.runAsync(
+        () => HomeArtwork.precache(tester.element(find.byType(HomeHeader))),
+      );
+      await tester.pump();
+      for (final fade in tester.widgetList<AnimatedOpacity>(_fades)) {
+        expect(fade.opacity, 1);
+      }
+      await tester.pumpAndSettle();
+      for (final picture in tester.widgetList<RawImage>(_pictures)) {
+        expect(picture.image, isNotNull);
+      }
+    });
+  });
+}
+
+/// Home's bundled pictures, as painted.
+final _pictures = find.descendant(
+  of: find.byType(HomeScreen),
+  matching: find.byType(RawImage),
+);
+
+/// Fade-ins wrapped around Home's pictures.
+final _fades = find.descendant(
+  of: find.byType(Image),
+  matching: find.byType(AnimatedOpacity),
+);
+
+void _clearImages() => imageCache
+  ..clear()
+  ..clearLiveImages();
+
+/// Decodes Home's pictures as startup does, for a screen [width] wide, before
+/// Home is shown.
+Future<void> _prepareArtwork(
+  WidgetTester tester, {
+  required double width,
+}) async {
+  const pixelRatio = bool.fromEnvironment('HOME_PREVIEW') ? 2.0 : 1.0;
+  tester.view.physicalSize = Size(width * pixelRatio, 1000 * pixelRatio);
+  tester.view.devicePixelRatio = pixelRatio;
+  const screen = ValueKey('startup');
+  await tester.pumpWidget(const MaterialApp(home: SizedBox(key: screen)));
+  final context = tester.element(find.byKey(screen));
+  await tester.runAsync(() => HomeArtwork.precache(context));
 }

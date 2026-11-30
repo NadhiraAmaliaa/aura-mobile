@@ -4,15 +4,20 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../shared/theme/system_bars.dart';
+
 // The AURA startup look, shared by the splash and its failure states.
 //
 // The splash continues the native launch screens (Android `colors.xml`,
 // `launch_background.xml` and the `splash_icon` bitmaps; iOS
 // `LaunchScreen.storyboard` and `LaunchImage`): the same pale blue and the same
 // logo, at the same size, centred on the full screen. Flutter's first frame is
-// therefore identical to the launch screen. The soft curves of the AURA
-// backdrop, which the platforms' launch screens cannot draw (Android 12+ only
-// allows a plain colour and an icon), then fade in once, gently, over it.
+// therefore identical to the launch screen, and on Android it simply takes the
+// launch screen's place: `MainActivity` removes the Android 12+ splash at once
+// (no system exit animation) and lays the app out edge to edge, under the same
+// clear system bars. The soft curves of the AURA backdrop, which the
+// platforms' launch screens cannot draw (Android 12+ only allows a plain colour
+// and an icon), then fade in once, gently, over it: the only change on screen.
 //
 // Light whatever the device theme, like Login and Home: the logo's navy
 // lettering is not legible on a dark background.
@@ -55,9 +60,7 @@ class StartupScaffold extends StatelessWidget {
     return Theme(
       data: _theme,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark.copyWith(
-          statusBarColor: Colors.transparent,
-        ),
+        value: auraSystemBars,
         child: Scaffold(
           backgroundColor: _background,
           body: Stack(

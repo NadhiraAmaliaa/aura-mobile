@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'home_artwork.dart';
 import 'home_layout.dart';
 
 typedef _MenuItem = ({
@@ -60,7 +61,7 @@ class HomeMenuGrid extends StatelessWidget {
       (
         title: 'Profil',
         description: 'Lihat dan kelola informasi profil Anda',
-        asset: 'assets/images/home/menu_profile.png',
+        asset: HomeArtwork.menuProfile,
         tint: const Color(0xFFE1EEDC),
         color: const Color(0xFF2B713D),
         onTap: onProfile,
@@ -68,7 +69,7 @@ class HomeMenuGrid extends StatelessWidget {
       (
         title: 'Absensi',
         description: 'Lakukan absensi kehadiran harian',
-        asset: 'assets/images/home/menu_attendance.png',
+        asset: HomeArtwork.menuAttendance,
         tint: const Color(0xFFD8E7FC),
         color: const Color(0xFF145F9B),
         onTap: onAttendance,
@@ -76,7 +77,7 @@ class HomeMenuGrid extends StatelessWidget {
       (
         title: 'Izin',
         description: 'Ajukan izin, sakit, atau pulang cepat',
-        asset: 'assets/images/home/menu_leave.png',
+        asset: HomeArtwork.menuLeave,
         tint: const Color(0xFFFFEFD3),
         color: const Color(0xFF97610B),
         onTap: onLeave,
@@ -128,11 +129,7 @@ class HomeMenuGrid extends StatelessWidget {
                 for (final (index, item) in items.indexed) ...[
                   if (index > 0) const SizedBox(width: _gap),
                   Expanded(
-                    child: _MenuCard(
-                      item: item,
-                      width: cardWidth,
-                      descriptionLines: lines,
-                    ),
+                    child: _MenuCard(item: item, descriptionLines: lines),
                   ),
                 ],
               ],
@@ -168,14 +165,9 @@ class HomeMenuGrid extends StatelessWidget {
 
 /// Three-across card: illustration on top, text below.
 class _MenuCard extends StatelessWidget {
-  const _MenuCard({
-    required this.item,
-    required this.width,
-    required this.descriptionLines,
-  });
+  const _MenuCard({required this.item, required this.descriptionLines});
 
   final _MenuItem item;
-  final double width;
   final int descriptionLines;
 
   static const padding = 8.0;
@@ -194,10 +186,7 @@ class _MenuCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
             child: AspectRatio(
               aspectRatio: 1.5,
-              child: _MenuImage(
-                asset: item.asset,
-                width: width - (_borderWidth + 4) * 2,
-              ),
+              child: _MenuImage(asset: item.asset),
             ),
           ),
           Padding(
@@ -243,7 +232,7 @@ class _MenuTile extends StatelessWidget {
 
   final _MenuItem item;
 
-  static const _imageWidth = 76.0;
+  static const _imageWidth = HomeArtwork.menuTileWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -257,7 +246,7 @@ class _MenuTile extends StatelessWidget {
               width: _imageWidth,
               child: AspectRatio(
                 aspectRatio: 1.2,
-                child: _MenuImage(asset: item.asset, width: _imageWidth),
+                child: _MenuImage(asset: item.asset),
               ),
             ),
             const SizedBox(width: 12),
@@ -344,21 +333,17 @@ class _MenuSurface extends StatelessWidget {
 }
 
 class _MenuImage extends StatelessWidget {
-  const _MenuImage({required this.asset, required this.width});
+  const _MenuImage({required this.asset});
 
   final String asset;
-  final double width;
 
   @override
   Widget build(BuildContext context) {
-    return Image.asset(
-      asset,
+    return Image(
+      image: HomeArtwork.of(context).menu(asset),
       fit: BoxFit.cover,
-      cacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(
-        1,
-        600,
-      ),
       filterQuality: FilterQuality.medium,
+      frameBuilder: HomeArtwork.fadeInLate,
     );
   }
 }

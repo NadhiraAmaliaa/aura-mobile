@@ -1,9 +1,12 @@
 package id.aura.app
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Build
+import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.WindowInsetsController
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -25,6 +28,51 @@ import io.flutter.plugin.common.MethodChannel
  */
 class MainActivity : FlutterActivity() {
     private val channelName = "id.aura.app/device_time"
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        continueLaunchScreen()
+    }
+
+    /**
+     * Makes the hand-off from the launch screen to Flutter invisible. Flutter's
+     * first frame is an exact copy of the launch screen (lib/app/startup_view.dart),
+     * so nothing has to move or fade:
+     *
+     *  - Android 11+: the window runs edge to edge under both system bars, as
+     *    Android 15+ already enforces, so the Flutter splash is laid out on the
+     *    whole screen like the launch screen (otherwise its centred logo sits
+     *    half a navigation bar higher on Android 11-14). The bars start
+     *    see-through with dark icons, the style Flutter keeps afterwards
+     *    (lib/shared/theme/system_bars.dart), rather than Flutter's default
+     *    translucent black status bar.
+     *  - Android 12+: the system splash screen is taken down at once when
+     *    Flutter's first frame is drawn, instead of with the system's default
+     *    exit animation (its logo fades out, a reveal sweeps down from the top
+     *    and the app slides up 20dp), which looked like the page reloading.
+     *    Taking it down resets the system bars to their state before Dart ran,
+     *    so Flutter's style is applied again right after.
+     */
+    private fun continueLaunchScreen() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+            @Suppress("DEPRECATION") // No effect on Android 15+, see-through there.
+            window.statusBarColor = Color.TRANSPARENT
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = Color.TRANSPARENT
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+            val darkIcons = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(darkIcons, darkIcons)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            splashScreen.setOnExitAnimationListener { splash ->
+                splash.remove()
+                updateSystemUiOverlays()
+            }
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)

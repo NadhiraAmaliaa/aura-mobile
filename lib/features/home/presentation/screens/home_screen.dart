@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/routes.dart';
 import '../../../../core/providers/core_providers.dart';
+import '../../../../shared/theme/system_bars.dart';
 import '../../../attendance/presentation/providers/attendance_dashboard_notifier.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../../auth/presentation/providers/auth_state.dart';
@@ -45,9 +46,7 @@ class HomeScreen extends ConsumerWidget {
     return Theme(
       data: _theme,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark.copyWith(
-          statusBarColor: Colors.transparent,
-        ),
+        value: auraSystemBars,
         child: Scaffold(
           body: DecoratedBox(
             decoration: const BoxDecoration(
@@ -71,7 +70,9 @@ class HomeScreen extends ConsumerWidget {
                   padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 24),
                   child: Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 680),
+                      constraints: const BoxConstraints(
+                        maxWidth: HomeLayout.maxContentWidth,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [

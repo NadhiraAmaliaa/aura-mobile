@@ -8,6 +8,7 @@ import '../../../attendance/presentation/providers/attendance_dashboard_notifier
 import '../../../attendance/presentation/providers/attendance_queue_controller.dart';
 import '../../../attendance/presentation/providers/trusted_attendance_date_provider.dart';
 import '../providers/home_dashboard_snapshot_provider.dart';
+import 'home_artwork.dart';
 import 'home_layout.dart';
 
 class HomeOverviewCard extends StatelessWidget {
@@ -122,7 +123,7 @@ class _Avatar extends StatelessWidget {
 
   final String? url;
 
-  static const _size = 72.0;
+  static const _size = HomeArtwork.avatarSize;
 
   @override
   Widget build(BuildContext context) {
@@ -138,13 +139,12 @@ class _Avatar extends StatelessWidget {
         ),
         child: url == null
             ? fallback
-            : Image.network(
-                url!,
+            : Image(
+                image: HomeArtwork.of(context).avatar(url!),
                 width: _size,
                 height: _size,
                 fit: BoxFit.cover,
-                cacheWidth: (_size * MediaQuery.devicePixelRatioOf(context))
-                    .ceil(),
+                frameBuilder: HomeArtwork.fadeInLate,
                 errorBuilder: (_, _, _) => fallback,
               ),
       ),

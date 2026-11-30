@@ -2,10 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/app_exception.dart';
+import '../../../../shared/theme/system_bars.dart';
 import '../../../../shared/utils/indo_date.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../../auth/presentation/providers/auth_state.dart';
@@ -221,9 +221,7 @@ class _AttendanceHistoryScreenState
               fontSize: 20,
               fontWeight: FontWeight.w700,
             ),
-            systemOverlayStyle: SystemUiOverlayStyle.dark.copyWith(
-              statusBarColor: Colors.transparent,
-            ),
+            systemOverlayStyle: auraSystemBars,
           ),
           body: RefreshIndicator(
             onRefresh: () => _refresh(month),

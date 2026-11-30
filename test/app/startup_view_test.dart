@@ -7,6 +7,7 @@ import 'package:aura_mobile/app/splash_page.dart';
 import 'package:aura_mobile/app/startup_view.dart';
 import 'package:aura_mobile/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:aura_mobile/features/auth/presentation/providers/auth_state.dart';
+import 'package:aura_mobile/shared/theme/system_bars.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -186,7 +187,8 @@ void _expectStartupLook(WidgetTester tester) {
   final overlay = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
     find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
   );
-  expect(overlay.value.statusBarIconBrightness, Brightness.dark);
+  // Clear bars with dark icons, as on the native launch screen and Home.
+  expect(overlay.value, auraSystemBars);
 }
 
 /// The logo sits at the centre of the whole screen (not of the safe area),

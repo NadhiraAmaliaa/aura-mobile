@@ -1,12 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/error/app_exception.dart';
 import '../../../../app/router/routes.dart';
+import '../../../../shared/theme/system_bars.dart';
 import '../../../../shared/utils/indo_date.dart';
 import '../../data/models/attendance_models.dart';
 import '../attendance_day.dart';
@@ -97,9 +97,7 @@ class AttendanceDashboardScreen extends ConsumerWidget {
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
               ),
-              systemOverlayStyle: SystemUiOverlayStyle.dark.copyWith(
-                statusBarColor: Colors.transparent,
-              ),
+              systemOverlayStyle: auraSystemBars,
             ),
             body: RefreshIndicator(
               onRefresh: () =>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Theme applied to the Android Window while the process is starting.
          The AURA launch screen stays light whatever the OS's Dark Mode setting,
          like the login and home pages, so there is no values-night variant
@@ -11,6 +11,11 @@
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:statusBarColor">@color/splash_background</item>
         <item name="android:windowLightStatusBar">true</item>
+        <!-- The navigation bar in the same pale blue, with dark buttons (API 27+),
+             not the default black: AURA's pages run under a see-through
+             navigation bar, so the launch screen matches them. -->
+        <item name="android:navigationBarColor">@color/splash_background</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
     </style>
     <!-- Theme applied to the Android Window as soon as the process has started.
          This theme determines the color of the Android Window while your
