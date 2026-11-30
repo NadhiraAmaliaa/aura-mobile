@@ -23,8 +23,8 @@ part of 'offline_bootstrap_provider.dart';
 /// session — the bootstrap resolves immediately without touching the network.
 /// Otherwise it fetches and persists whatever is missing, which requires
 /// connectivity; a fresh login while offline therefore surfaces an error that
-/// the login/bootstrap stage can present as a retry, instead of silently
-/// failing later inside the Attendance flow.
+/// the bootstrap gate (over Home, see `BootstrapGate`) presents with a retry,
+/// instead of silently failing later inside the Attendance flow.
 ///
 /// The bootstrap is strictly scoped to [currentUserIdProvider]: it never reads
 /// or writes another user's cache, and it re-runs when the active user changes.
@@ -51,8 +51,8 @@ final offlineBootstrapProvider = OfflineBootstrapProvider._();
 /// session — the bootstrap resolves immediately without touching the network.
 /// Otherwise it fetches and persists whatever is missing, which requires
 /// connectivity; a fresh login while offline therefore surfaces an error that
-/// the login/bootstrap stage can present as a retry, instead of silently
-/// failing later inside the Attendance flow.
+/// the bootstrap gate (over Home, see `BootstrapGate`) presents with a retry,
+/// instead of silently failing later inside the Attendance flow.
 ///
 /// The bootstrap is strictly scoped to [currentUserIdProvider]: it never reads
 /// or writes another user's cache, and it re-runs when the active user changes.
@@ -77,8 +77,8 @@ final class OfflineBootstrapProvider
   /// session — the bootstrap resolves immediately without touching the network.
   /// Otherwise it fetches and persists whatever is missing, which requires
   /// connectivity; a fresh login while offline therefore surfaces an error that
-  /// the login/bootstrap stage can present as a retry, instead of silently
-  /// failing later inside the Attendance flow.
+  /// the bootstrap gate (over Home, see `BootstrapGate`) presents with a retry,
+  /// instead of silently failing later inside the Attendance flow.
   ///
   /// The bootstrap is strictly scoped to [currentUserIdProvider]: it never reads
   /// or writes another user's cache, and it re-runs when the active user changes.
@@ -105,7 +105,7 @@ final class OfflineBootstrapProvider
   OfflineBootstrap create() => OfflineBootstrap();
 }
 
-String _$offlineBootstrapHash() => r'f2008c748a7a0acc5771f123338619b25f37785e';
+String _$offlineBootstrapHash() => r'4cb29f80c6e8283111346b8d3c884d820dd6e7f5';
 
 /// Prepares the minimum offline dataset a freshly-authenticated user needs to
 /// open the Attendance flow without connectivity:
@@ -122,8 +122,8 @@ String _$offlineBootstrapHash() => r'f2008c748a7a0acc5771f123338619b25f37785e';
 /// session — the bootstrap resolves immediately without touching the network.
 /// Otherwise it fetches and persists whatever is missing, which requires
 /// connectivity; a fresh login while offline therefore surfaces an error that
-/// the login/bootstrap stage can present as a retry, instead of silently
-/// failing later inside the Attendance flow.
+/// the bootstrap gate (over Home, see `BootstrapGate`) presents with a retry,
+/// instead of silently failing later inside the Attendance flow.
 ///
 /// The bootstrap is strictly scoped to [currentUserIdProvider]: it never reads
 /// or writes another user's cache, and it re-runs when the active user changes.

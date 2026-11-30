@@ -19,7 +19,6 @@ import '../../features/profile/presentation/screens/contact_edit_screen.dart';
 import '../../features/profile/presentation/screens/internship_info_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/surat/presentation/screens/surat_submit_screen.dart';
-import '../bootstrap/bootstrap_page.dart';
 import '../bootstrap/offline_bootstrap_provider.dart';
 import '../splash_page.dart';
 import 'routes.dart';
@@ -55,32 +54,27 @@ GoRouter router(Ref ref) {
       final session = auth.value;
       final atLogin = location == RoutePaths.login;
       final atSplash = location == RoutePaths.splash;
-      final atBootstrap = location == RoutePaths.bootstrap;
 
       if (session is! Authenticated) {
         return atLogin ? null : RoutePaths.login;
       }
 
-      // Authenticated, but the minimum offline dataset must be prepared before
-      // the app is usable. Hold on the bootstrap page (spinner / retry) until
-      // it has completed for this user.
+      // Authenticated, but the minimum offline dataset may still be in
+      // preparation. Home shows at once, held behind the bootstrap overlay
+      // (BootstrapGate) until the dataset is ready for this user; no other
+      // page is allowed meanwhile, so no feature screen starts working before
+      // its offline data exists.
       final bootstrap = ref.read(offlineBootstrapProvider);
       if (!isOfflineBootstrapReady(bootstrap, userId: session.user.id)) {
-        // After a cold-start restore the splash simply stays up while the
-        // bootstrap runs (usually an instant cache hit), instead of flashing a
-        // second loading page; it only gives way to the bootstrap page if
-        // preparation actually fails.
-        final failed = bootstrap.hasError && !bootstrap.isLoading;
-        if (atSplash && !failed) return null;
-        return atBootstrap ? null : RoutePaths.bootstrap;
+        return location == RoutePaths.home ? null : RoutePaths.home;
       }
 
-      // Ready. Authenticated users have no business on splash/login/bootstrap.
-      if (atLogin || atSplash || atBootstrap) return RoutePaths.home;
+      // Ready. Authenticated users have no business on splash/login.
+      if (atLogin || atSplash) return RoutePaths.home;
       return null;
     },
     routes: [
-      // The startup hand-offs (splash, login, bootstrap, Home) cross-fade; see
+      // The startup hand-offs (splash, login, Home) cross-fade; see
       // _StartupPage.
       GoRoute(
         path: RoutePaths.splash,
@@ -98,15 +92,6 @@ GoRouter router(Ref ref) {
           key: state.pageKey,
           name: state.name,
           child: const LoginScreen(),
-        ),
-      ),
-      GoRoute(
-        path: RoutePaths.bootstrap,
-        name: RouteNames.bootstrap,
-        pageBuilder: (context, state) => _StartupPage(
-          key: state.pageKey,
-          name: state.name,
-          child: const BootstrapPage(),
         ),
       ),
       GoRoute(
@@ -199,7 +184,7 @@ GoRouter router(Ref ref) {
 /// How long a startup hand-off takes: short enough not to slow startup down.
 const _startupFade = Duration(milliseconds: 200);
 
-/// The page of a startup hand-off route (splash, login, bootstrap, Home).
+/// The page of a startup hand-off route (splash, login, Home).
 ///
 /// Its route fades in over the one it replaces instead of the platform push
 /// (a slide on iOS, a 450ms fade-forward on Android), so leaving the splash —

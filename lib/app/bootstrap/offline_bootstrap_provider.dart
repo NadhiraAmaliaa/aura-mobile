@@ -34,8 +34,8 @@ bool isOfflineBootstrapReady(
 /// session — the bootstrap resolves immediately without touching the network.
 /// Otherwise it fetches and persists whatever is missing, which requires
 /// connectivity; a fresh login while offline therefore surfaces an error that
-/// the login/bootstrap stage can present as a retry, instead of silently
-/// failing later inside the Attendance flow.
+/// the bootstrap gate (over Home, see `BootstrapGate`) presents with a retry,
+/// instead of silently failing later inside the Attendance flow.
 ///
 /// The bootstrap is strictly scoped to [currentUserIdProvider]: it never reads
 /// or writes another user's cache, and it re-runs when the active user changes.
@@ -69,9 +69,11 @@ class OfflineBootstrap extends _$OfflineBootstrap {
     });
   }
 
+  /// Both halves run at once: they are independent, and right after login
+  /// this wait is what the user sees. Each stores its own result, so a retry
+  /// only refetches the half that failed.
   Future<void> _prepare(int userId) async {
-    await _ensureDashboard(userId);
-    await _ensureOffices();
+    await Future.wait([_ensureDashboard(userId), _ensureOffices()]);
   }
 
   /// Fetches and stores the attendance dashboard for [userId] unless it is
@@ -98,7 +100,7 @@ class OfflineBootstrap extends _$OfflineBootstrap {
   /// the bootstrap so the user can enter the app, where the Attendance flow then
   /// surfaces the "no locations" warning and blocks WFO. A genuinely
   /// never-synced cache with an unreachable backend still throws, so the
-  /// login/bootstrap stage can offer a retry.
+  /// bootstrap gate can offer a retry.
   Future<void> _ensureOffices() async {
     final store = await ref.read(officeConfigCacheStoreProvider.future);
     if (await store.isInitialized()) return;

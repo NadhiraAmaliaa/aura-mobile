@@ -324,6 +324,30 @@ void main() {
         expect(await officeCache.isInitialized(), isTrue);
       },
     );
+
+    test('fetches the dashboard and the offices at the same time', () async {
+      final repository = _FakeAttendanceRepository(
+        dashboardResult: const Success(_dashboard),
+        locationsResult: const Success(_offices),
+      )..gate = Completer();
+      final officeCache = _FakeOfficeCache();
+      final container = _container(
+        repository: repository,
+        dashboardCache: _FakeDashboardCache(),
+        officeCache: officeCache,
+      );
+      final ready = container.read(offlineBootstrapProvider.future);
+      await pumpEventQueue();
+
+      // The dashboard is still on its way; the offices did not wait for it.
+      expect(repository.dashboardCalls, 1);
+      expect(repository.locationsCalls, 1);
+      expect(officeCache.initialized, isTrue);
+      expect(container.read(offlineBootstrapProvider).isLoading, isTrue);
+
+      repository.gate!.complete();
+      expect(await ready, 7);
+    });
   });
 
   group('Readiness (isOfflineBootstrapReady)', () {

@@ -1,9 +1,11 @@
 import 'dart:async';
 
-import 'package:aura_mobile/app/bootstrap/bootstrap_page.dart';
+import 'package:aura_mobile/app/bootstrap/bootstrap_gate.dart';
+import 'package:aura_mobile/app/bootstrap/offline_bootstrap_provider.dart';
 import 'package:aura_mobile/app/router/app_router.dart';
 import 'package:aura_mobile/app/router/routes.dart';
 import 'package:aura_mobile/app/splash_page.dart';
+import 'package:aura_mobile/app/startup_view.dart';
 import 'package:aura_mobile/core/error/app_exception.dart';
 import 'package:aura_mobile/core/network/api_result.dart';
 import 'package:aura_mobile/features/attendance/data/attendance_providers.dart';
@@ -14,6 +16,7 @@ import 'package:aura_mobile/features/attendance/presentation/providers/attendanc
 import 'package:aura_mobile/features/attendance/presentation/providers/trusted_attendance_date_provider.dart';
 import 'package:aura_mobile/features/auth/data/auth_providers.dart';
 import 'package:aura_mobile/features/auth/data/models/university_model.dart';
+import 'package:aura_mobile/features/auth/data/models/user_model.dart';
 import 'package:aura_mobile/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:aura_mobile/features/auth/presentation/providers/university_providers.dart';
 import 'package:aura_mobile/features/auth/presentation/screens/login_screen.dart';
@@ -26,18 +29,41 @@ import 'package:flutter_test/flutter_test.dart';
 import '../startup_test_support.dart';
 
 // Startup routing, end to end through the real router, AuthNotifier,
-// OfflineBootstrap, SplashPage and BootstrapPage. Only the I/O edges (auth
-// repository, attendance repository, on-device caches) and the destination
-// screens' own data are faked.
+// OfflineBootstrap, SplashPage and BootstrapGate, wired as AuraApp wires
+// them. Only the I/O edges (auth repository, attendance repository, on-device
+// caches) and the destination screens' own data are faked.
+
+const _sessionFailed = 'Gagal memuat sesi';
+const _bootstrapFailed = 'Gagal menyiapkan data offline';
+const _retry = 'Coba Lagi';
+
+/// A second intern, for switching accounts on the same device.
+const _otherUser = UserModel(id: 8, name: 'Intern Dua', role: 'intern');
 
 /// The startup progress bar: shown once startup runs past half a second, or
 /// at once while a retry runs.
 final _progressBar = find.byType(LinearProgressIndicator);
-const _bootstrapFailed = 'Gagal menyiapkan data offline';
-const _sessionFailed = 'Gagal memuat sesi';
-const _retry = 'Coba Lagi';
 
-/// Home's own dashboard card, kept off the network.
+/// The bootstrap gate is holding the app (whether or not it shows anything).
+final _holding = find.byType(StartupOverlay);
+
+/// The tap-blocking barrier of the gate.
+final _barrier = find.descendant(
+  of: _holding,
+  matching: find.byType(ModalBarrier),
+);
+
+/// The gate's visible card (it always carries the AURA logo).
+final _overlayCard = find.descendant(
+  of: _holding,
+  matching: find.byType(Image),
+);
+
+/// The Leave entry of Home's menu.
+final _leaveMenu = find.text('Izin');
+
+/// Home's own dashboard card, kept off the network: the attendance repository
+/// then only sees the bootstrap's requests.
 class _StubDashboard extends AttendanceDashboardNotifier {
   @override
   Future<AttendanceDashboardModel> build() async => startupDashboard;
@@ -60,7 +86,8 @@ class _App {
 }
 
 /// Pumps the app shell the way `AuraApp` wires it: a [ProviderScope] around a
-/// [MaterialApp.router] driven by [routerProvider].
+/// [MaterialApp.router] driven by [routerProvider], with the [BootstrapGate]
+/// over its navigator.
 Future<_App> _pumpApp(
   WidgetTester tester, {
   required FakeAuthRepository auth,
@@ -68,6 +95,11 @@ Future<_App> _pumpApp(
   StartupCaches? caches,
   Duration? Function(int retryCount, Object error)? retry,
 }) async {
+  // A phone, so Home's menu is on screen.
+  tester.view.physicalSize = const Size(393, 852);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+
   final visited = <String>[];
   final data = caches ?? emptyStartupCaches();
   var listening = false;
@@ -103,7 +135,10 @@ Future<_App> _pumpApp(
               ),
             );
           }
-          return MaterialApp.router(routerConfig: router);
+          return MaterialApp.router(
+            routerConfig: router,
+            builder: (context, child) => BootstrapGate(child: child!),
+          );
         },
       ),
     ),
@@ -114,12 +149,26 @@ Future<_App> _pumpApp(
   return _App(container, visited);
 }
 
-/// Advances past async resolution and route transitions. Spinners never let
-/// `pumpAndSettle` settle, so time is advanced explicitly.
+/// Advances past async resolution, route transitions and the overlay's
+/// half-second reveal. Spinners never let `pumpAndSettle` settle, so time is
+/// advanced explicitly.
 Future<void> _advance(WidgetTester tester, {int frames = 6}) async {
   for (var i = 0; i < frames; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
+}
+
+/// Taps Home's Leave entry and reports whether it opened the Leave page.
+Future<bool> _openLeave(WidgetTester tester) async {
+  expect(_leaveMenu, findsOneWidget);
+  // Scrolling does not go through the gate, so it works either way; the tap
+  // is what must be blocked while the app is held.
+  await tester.ensureVisible(_leaveMenu);
+  await tester.pump();
+  await tester.tap(_leaveMenu, warnIfMissed: false);
+  await _advance(tester);
+  // Home pushes the page (the router's base location stays Home).
+  return find.byType(LeaveLandingScreen).evaluate().isNotEmpty;
 }
 
 void main() {
@@ -137,26 +186,9 @@ void main() {
 
       expect(app.location, RoutePaths.login);
       expect(find.byType(LoginScreen), findsOneWidget);
+      expect(_holding, findsNothing);
       expect(attendance.dashboardCalls, 0);
       expect(attendance.locationsCalls, 0);
-    });
-
-    testWidgets('a valid session with prepared data goes straight to Home', (
-      tester,
-    ) async {
-      final attendance = FakeAttendanceRepository();
-      final app = await _pumpApp(
-        tester,
-        auth: FakeAuthRepository(token: 'valid-token'),
-        attendance: attendance,
-        caches: warmStartupCaches(),
-      );
-      await _advance(tester);
-
-      expect(app.location, RoutePaths.home);
-      expect(find.byType(HomeScreen), findsOneWidget);
-      expect(app.visited, isNot(contains(RoutePaths.bootstrap)));
-      expect(attendance.dashboardCalls, 0);
     });
 
     testWidgets('an expired session (401) is cleared and lands on login', (
@@ -172,32 +204,8 @@ void main() {
 
       expect(app.location, RoutePaths.login);
       expect(auth.loggedOut, isTrue);
+      expect(_holding, findsNothing);
     });
-
-    testWidgets(
-      'an offline cold start restores the cached user and data, no network',
-      (tester) async {
-        final attendance = FakeAttendanceRepository();
-        final auth = FakeAuthRepository(
-          token: 'valid-token',
-          meResult: Failure(const NetworkException()),
-          cached: startupUser,
-        );
-        final app = await _pumpApp(
-          tester,
-          auth: auth,
-          attendance: attendance,
-          caches: warmStartupCaches(),
-        );
-        await _advance(tester);
-
-        expect(app.location, RoutePaths.home);
-        expect(find.byType(HomeScreen), findsOneWidget);
-        expect(auth.loggedOut, isFalse);
-        expect(attendance.dashboardCalls, 0);
-        expect(attendance.locationsCalls, 0);
-      },
-    );
 
     testWidgets('a profile update on Home does not re-run the bootstrap', (
       tester,
@@ -211,144 +219,319 @@ void main() {
       );
       await _advance(tester);
       expect(app.location, RoutePaths.home);
-      final visitedBefore = app.visited.length;
 
       // What the contact/avatar edit flows do after a successful save.
       app.container
           .read(authProvider.notifier)
           .updateUser(startupUser.copyWith(name: 'Intern Diperbarui'));
-      await _advance(tester);
+      await tester.pump();
 
+      expect(_holding, findsNothing);
+      await _advance(tester);
       expect(app.location, RoutePaths.home);
-      expect(
-        app.visited.skip(visitedBefore),
-        isNot(contains(RoutePaths.bootstrap)),
-      );
       expect(attendance.dashboardCalls, 0);
     });
   });
 
-  group('Offline bootstrap gating (issue #1)', () {
-    testWidgets('cold start keeps the splash up until preparation completes', (
+  group('Prepared data (the usual start)', () {
+    testWidgets('a valid session goes to Home with no overlay at any point', (
       tester,
     ) async {
-      final attendance = FakeAttendanceRepository()..gate = Completer();
-      final caches = emptyStartupCaches();
+      final attendance = FakeAttendanceRepository();
       final app = await _pumpApp(
         tester,
         auth: FakeAuthRepository(token: 'valid-token'),
         attendance: attendance,
-        caches: caches,
+        caches: warmStartupCaches(),
+      );
+
+      // Frame by frame through the whole start: the card never appears.
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(_overlayCard, findsNothing, reason: 'at ${i * 50}ms');
+      }
+      expect(app.location, RoutePaths.home);
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(_holding, findsNothing);
+      expect(attendance.dashboardCalls, 0);
+      expect(attendance.locationsCalls, 0);
+      // And Home answers straight away.
+      expect(await _openLeave(tester), isTrue);
+    });
+
+    testWidgets('offline, the cached user and data restore with no overlay', (
+      tester,
+    ) async {
+      final attendance = FakeAttendanceRepository();
+      final auth = FakeAuthRepository(
+        token: 'valid-token',
+        meResult: Failure(const NetworkException()),
+        cached: startupUser,
+      );
+      final app = await _pumpApp(
+        tester,
+        auth: auth,
+        attendance: attendance,
+        caches: warmStartupCaches(),
       );
       await _advance(tester);
 
-      // Bootstrap in flight: never Home, and no second loading page either.
-      expect(attendance.dashboardCalls, 1);
-      expect(app.visited, isNot(contains(RoutePaths.home)));
-      expect(app.location, RoutePaths.splash);
-      expect(_progressBar, findsOneWidget);
-      expect(find.byType(HomeScreen), findsNothing);
-
-      attendance.gate!.complete();
-      await _advance(tester);
-
       expect(app.location, RoutePaths.home);
-      expect(app.visited, isNot(contains(RoutePaths.bootstrap)));
       expect(find.byType(HomeScreen), findsOneWidget);
-      expect(caches.dashboard.byUser[startupUser.id], startupDashboard);
-      expect(caches.offices.initialized, isTrue);
+      expect(_holding, findsNothing);
+      expect(auth.loggedOut, isFalse);
+      expect(attendance.dashboardCalls, 0);
+      expect(attendance.locationsCalls, 0);
     });
+  });
 
+  group('Offline bootstrap gate', () {
     testWidgets(
-      'a fresh login holds on the bootstrap page until preparation completes',
+      'a fresh login shows Home held behind the overlay until ready',
       (tester) async {
         final attendance = FakeAttendanceRepository()..gate = Completer();
+        final caches = emptyStartupCaches();
         final app = await _pumpApp(
           tester,
           auth: FakeAuthRepository(),
           attendance: attendance,
+          caches: caches,
         );
         await _advance(tester);
         expect(app.location, RoutePaths.login);
 
         // What LoginNotifier does after a successful POST /auth/login.
         app.container.read(authProvider.notifier).onAuthenticated(startupUser);
-        await _advance(tester);
+        await tester.pump();
+        // Held from the first frame after sign-in.
+        expect(_barrier, findsOneWidget);
 
-        expect(app.visited, isNot(contains(RoutePaths.home)));
-        expect(app.location, RoutePaths.bootstrap);
-        expect(find.byType(BootstrapPage), findsOneWidget);
-        expect(_progressBar, findsOneWidget);
+        await _advance(tester);
+        // Home is there, dimmed behind the loading card; no other page.
+        expect(app.location, RoutePaths.home);
+        expect(find.byType(HomeScreen), findsOneWidget);
+        expect(_overlayCard, findsOneWidget);
+        expect(
+          find.descendant(of: _holding, matching: _progressBar),
+          findsOneWidget,
+        );
         expect(find.text(_bootstrapFailed), findsNothing);
+        expect(app.visited.toSet(), {
+          RoutePaths.splash,
+          RoutePaths.login,
+          RoutePaths.home,
+        });
+        // Both halves are fetched at once.
+        expect(attendance.dashboardCalls, 1);
+        expect(attendance.locationsCalls, 1);
 
         attendance.gate!.complete();
         await _advance(tester);
 
-        expect(app.location, RoutePaths.home);
-        expect(find.byType(HomeScreen), findsOneWidget);
+        expect(_holding, findsNothing);
+        expect(caches.dashboard.byUser[startupUser.id], startupDashboard);
+        expect(caches.offices.initialized, isTrue);
+        expect(await _openLeave(tester), isTrue);
       },
     );
 
+    testWidgets('taps are blocked before the overlay becomes visible', (
+      tester,
+    ) async {
+      final attendance = FakeAttendanceRepository()..gate = Completer();
+      final auth = FakeAuthRepository();
+      final app = await _pumpApp(tester, auth: auth, attendance: attendance);
+      await _advance(tester);
+
+      app.container.read(authProvider.notifier).onAuthenticated(startupUser);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      // Home is fully in, the overlay not yet visible, but Home is held.
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(_overlayCard, findsNothing);
+      expect(_barrier, findsOneWidget);
+
+      // Home's sign-out button acts directly (no navigation for the router to
+      // refuse), so only the gate's barrier can stop it.
+      await tester.tap(find.byTooltip('Keluar'), warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(auth.loggedOut, isFalse);
+      expect(app.location, RoutePaths.home);
+
+      // Home's menu: held by the gate (and refused by the router as well).
+      await tester.ensureVisible(_leaveMenu);
+      await tester.pump();
+      await tester.tap(_leaveMenu, warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 100));
+      // Still within the first half-second: nothing showed, nothing opened.
+      expect(_overlayCard, findsNothing);
+      expect(app.location, RoutePaths.home);
+      expect(find.byType(LeaveLandingScreen), findsNothing);
+
+      attendance.gate!.complete();
+      await _advance(tester);
+      expect(await _openLeave(tester), isTrue);
+    });
+
+    testWidgets('a cold start without prepared data holds Home the same way', (
+      tester,
+    ) async {
+      final attendance = FakeAttendanceRepository()..gate = Completer();
+      final app = await _pumpApp(
+        tester,
+        auth: FakeAuthRepository(token: 'valid-token'),
+        attendance: attendance,
+      );
+      await _advance(tester);
+
+      expect(app.location, RoutePaths.home);
+      expect(_overlayCard, findsOneWidget);
+      expect(await _openLeave(tester), isFalse);
+
+      attendance.gate!.complete();
+      await _advance(tester);
+      expect(_holding, findsNothing);
+      expect(await _openLeave(tester), isTrue);
+    });
+
+    testWidgets('no feature page can be opened before the data is ready', (
+      tester,
+    ) async {
+      final attendance = FakeAttendanceRepository()..gate = Completer();
+      final app = await _pumpApp(
+        tester,
+        auth: FakeAuthRepository(token: 'valid-token'),
+        attendance: attendance,
+      );
+      await _advance(tester);
+
+      // Navigation that does not come from a tap (e.g. a stray deep link).
+      app.container.read(routerProvider).go(RoutePaths.leave);
+      await _advance(tester);
+      expect(app.location, RoutePaths.home);
+      expect(find.byType(LeaveLandingScreen), findsNothing);
+
+      attendance.gate!.complete();
+      await _advance(tester);
+      app.container.read(routerProvider).go(RoutePaths.leave);
+      await _advance(tester);
+      expect(app.location, RoutePaths.leave);
+    });
+
+    testWidgets('offline without prepared data, the failure shows over Home', (
+      tester,
+    ) async {
+      final attendance = FakeAttendanceRepository()
+        ..dashboardResult = Failure(const NetworkException());
+      final app = await _pumpApp(
+        tester,
+        auth: FakeAuthRepository(
+          token: 'valid-token',
+          meResult: Failure(const NetworkException()),
+          cached: startupUser,
+        ),
+        attendance: attendance,
+      );
+      await _advance(tester);
+
+      expect(app.location, RoutePaths.home);
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.text(_bootstrapFailed), findsOneWidget);
+      expect(find.text(_retry), findsOneWidget);
+      expect(await _openLeave(tester), isFalse);
+    });
+
     testWidgets(
-      'a failing bootstrap is reported without passing through Home',
+      'switching accounts holds the new user until their data is in',
       (tester) async {
-        final attendance = FakeAttendanceRepository()
-          ..dashboardResult = Failure(const NetworkException());
+        final attendance = FakeAttendanceRepository();
+        final caches = warmStartupCaches();
         final app = await _pumpApp(
           tester,
           auth: FakeAuthRepository(token: 'valid-token'),
           attendance: attendance,
+          caches: caches,
         );
         await _advance(tester);
+        expect(app.location, RoutePaths.home);
+        expect(_holding, findsNothing);
 
-        expect(app.visited, isNot(contains(RoutePaths.home)));
-        expect(app.location, RoutePaths.bootstrap);
-        expect(find.text(_bootstrapFailed), findsOneWidget);
-        expect(find.byType(HomeScreen), findsNothing);
+        await app.container.read(authProvider.notifier).logout();
+        await _advance(tester);
+        expect(app.location, RoutePaths.login);
+
+        // The first user's readiness must not carry over to the second.
+        attendance.gate = Completer();
+        app.container.read(authProvider.notifier).onAuthenticated(_otherUser);
+        await tester.pump();
+        expect(_barrier, findsOneWidget);
+        expect(
+          isOfflineBootstrapReady(
+            app.container.read(offlineBootstrapProvider),
+            userId: _otherUser.id,
+          ),
+          isFalse,
+        );
+
+        await _advance(tester);
+        expect(app.location, RoutePaths.home);
+        expect(_overlayCard, findsOneWidget);
+        expect(await _openLeave(tester), isFalse);
+
+        attendance.gate!.complete();
+        await _advance(tester);
+        expect(_holding, findsNothing);
+        expect(caches.dashboard.byUser[_otherUser.id], startupDashboard);
+        expect(await _openLeave(tester), isTrue);
       },
     );
   });
 
-  group('Offline bootstrap retry (issue #2)', () {
-    testWidgets(
-      'a failed bootstrap shows retry; retrying shows progress once, then Home',
-      (tester) async {
-        final attendance = FakeAttendanceRepository()
-          ..dashboardResult = Failure(const NetworkException());
-        final app = await _pumpApp(
-          tester,
-          auth: FakeAuthRepository(token: 'valid-token'),
-          attendance: attendance,
-        );
-        await _advance(tester);
+  group('Offline bootstrap retry', () {
+    testWidgets('a failure shows in place; retrying shows progress once, then '
+        'releases Home', (tester) async {
+      final attendance = FakeAttendanceRepository()
+        ..dashboardResult = Failure(const NetworkException());
+      final app = await _pumpApp(
+        tester,
+        auth: FakeAuthRepository(token: 'valid-token'),
+        attendance: attendance,
+      );
+      await _advance(tester);
 
-        expect(app.location, RoutePaths.bootstrap);
-        expect(find.text(_bootstrapFailed), findsOneWidget);
-        expect(attendance.dashboardCalls, 1);
+      expect(app.location, RoutePaths.home);
+      expect(find.text(_bootstrapFailed), findsOneWidget);
+      expect(attendance.dashboardCalls, 1);
+      // The offices half succeeded and was kept.
+      expect(attendance.locationsCalls, 1);
 
-        // Connectivity is back; the retry is held in flight. Two taps land
-        // before the next frame (an impatient double tap).
-        attendance
-          ..dashboardResult = const Success(startupDashboard)
-          ..gate = Completer();
-        await tester.tap(find.text(_retry));
-        await tester.tap(find.text(_retry), warnIfMissed: false);
-        await tester.pump();
+      // Connectivity is back; the retry is held in flight. Two taps land
+      // before the next frame (an impatient double tap).
+      attendance
+        ..dashboardResult = const Success(startupDashboard)
+        ..gate = Completer();
+      await tester.tap(find.text(_retry));
+      await tester.tap(find.text(_retry), warnIfMissed: false);
+      await tester.pump();
 
-        // Progress at once: the user is knowingly waiting on the retry.
-        expect(find.byType(BootstrapPage), findsOneWidget);
-        expect(_progressBar, findsOneWidget);
-        expect(find.text(_bootstrapFailed), findsNothing);
-        expect(find.text(_retry), findsNothing);
-        expect(attendance.dashboardCalls, 2, reason: 'one retry, not two');
+      // Progress at once: the user is knowingly waiting on the retry.
+      expect(find.text(_bootstrapFailed), findsNothing);
+      expect(find.text(_retry), findsNothing);
+      expect(
+        find.descendant(of: _holding, matching: _progressBar),
+        findsOneWidget,
+      );
+      expect(attendance.dashboardCalls, 2, reason: 'one retry, not two');
+      expect(attendance.locationsCalls, 1, reason: 'offices already stored');
 
-        attendance.gate!.complete();
-        await _advance(tester);
+      attendance.gate!.complete();
+      await _advance(tester);
 
-        expect(app.location, RoutePaths.home);
-        expect(find.byType(HomeScreen), findsOneWidget);
-      },
-    );
+      expect(_holding, findsNothing);
+      expect(app.location, RoutePaths.home);
+      expect(await _openLeave(tester), isTrue);
+    });
 
     testWidgets('automatic retries show progress, not a flashing failure', (
       tester,
@@ -371,8 +554,10 @@ void main() {
 
       // First attempt failed; retries 1 (300ms) and 2 (600ms) are pending.
       expect(attendance.dashboardCalls, 1);
-      expect(app.location, RoutePaths.bootstrap);
-      expect(_progressBar, findsOneWidget);
+      expect(
+        find.descendant(of: _holding, matching: _progressBar),
+        findsOneWidget,
+      );
       expect(find.text(_bootstrapFailed), findsNothing);
 
       await tester.pump(const Duration(milliseconds: 300));
@@ -383,14 +568,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       await _advance(tester);
 
-      // Retries exhausted: a stable, actionable failure.
+      // Retries exhausted: a stable, actionable failure over Home.
       expect(attendance.dashboardCalls, 3);
+      expect(app.location, RoutePaths.home);
       expect(find.text(_bootstrapFailed), findsOneWidget);
       expect(find.text(_retry), findsOneWidget);
     });
   });
 
-  group('Session restore failure (issue #3)', () {
+  group('Session restore failure', () {
     testWidgets(
       'a storage failure offers a retry on the splash, keeping credentials',
       (tester) async {
@@ -402,13 +588,14 @@ void main() {
         );
         await _advance(tester);
 
-        // Not treated as signed out, nothing deleted, no endless spinner.
+        // Not treated as signed out, nothing deleted, no endless wait.
         expect(app.location, RoutePaths.splash);
         expect(app.visited, isNot(contains(RoutePaths.login)));
         expect(auth.loggedOut, isFalse);
         expect(auth.token, 'valid-token');
         expect(find.text(_sessionFailed), findsOneWidget);
         expect(_progressBar, findsNothing);
+        expect(_holding, findsNothing);
 
         // Retry: progress at once while the session resolves, then the app.
         auth.tokenGate = Completer();
@@ -425,10 +612,11 @@ void main() {
         expect(auth.tokenReads, 2);
         expect(app.location, RoutePaths.home);
         expect(find.byType(HomeScreen), findsOneWidget);
+        expect(_holding, findsNothing);
       },
     );
 
-    testWidgets('automatic retries keep the spinner, then offer recovery', (
+    testWidgets('automatic retries keep the progress, then offer recovery', (
       tester,
     ) async {
       final auth = FakeAuthRepository(token: 'valid-token', tokenFailures: 3);
