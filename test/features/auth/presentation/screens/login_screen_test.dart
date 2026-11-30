@@ -5,6 +5,9 @@ import 'dart:ui' as ui;
 
 import 'package:aura_mobile/core/error/app_exception.dart';
 import 'package:aura_mobile/features/auth/data/models/university_model.dart';
+import 'package:aura_mobile/features/auth/data/models/user_model.dart';
+import 'package:aura_mobile/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:aura_mobile/features/auth/presentation/providers/auth_state.dart';
 import 'package:aura_mobile/features/auth/presentation/providers/login_notifier.dart';
 import 'package:aura_mobile/features/auth/presentation/providers/university_providers.dart';
 import 'package:aura_mobile/features/auth/presentation/screens/login_screen.dart';
@@ -78,6 +81,21 @@ class _FakeLogin extends LoginNotifier {
   }
 }
 
+/// The session, signed out unless [signedIn]: a signed-in user still on the
+/// login page is one whose offline data is being prepared (see the router).
+class _FakeAuth extends AuthNotifier {
+  _FakeAuth({required this.signedIn});
+
+  final bool signedIn;
+
+  @override
+  Future<AuthState> build() async => signedIn
+      ? const AuthState.authenticated(
+          UserModel(id: 7, name: 'Intern Satu', role: 'intern'),
+        )
+      : const AuthState.unauthenticated();
+}
+
 const _preview = bool.fromEnvironment('LOGIN_PREVIEW');
 const _pixelRatio = _preview ? 2.0 : 1.0;
 
@@ -89,6 +107,7 @@ Future<_FakeLogin> _pumpLogin(
   double height = 852,
   double textScale = 1,
   bool busy = false,
+  bool signedIn = false,
   bool settle = true,
   AppException? failure,
   Future<List<University>> Function()? universities,
@@ -114,6 +133,7 @@ Future<_FakeLogin> _pumpLogin(
         loginProvider.overrideWith(
           () => login = _FakeLogin(busy: busy, failure: failure),
         ),
+        authProvider.overrideWith(() => _FakeAuth(signedIn: signedIn)),
       ],
       child: MaterialApp(
         themeMode: ThemeMode.dark,
@@ -131,7 +151,7 @@ Future<_FakeLogin> _pumpLogin(
       ),
     ),
   );
-  if (busy || !settle) {
+  if (busy || signedIn || !settle) {
     // A spinner keeps frames coming, so settle by time instead.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -517,6 +537,27 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(_picker, findsNothing);
     await _capturePreview(tester, 'login_busy');
+  });
+
+  testWidgets('stays locked after signing in, while the data is prepared', (
+    tester,
+  ) async {
+    // Signed in, not yet sent on: the offline data is being prepared, and
+    // the button keeps the spinner of the sign-in, with no other loading page.
+    await _pumpLogin(tester, signedIn: true);
+
+    expect(tester.widget<FilledButton>(_button).onPressed, isNull);
+    expect(
+      find.descendant(
+        of: _button,
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Log in'), findsNothing);
+    for (final field in tester.widgetList<TextField>(find.byType(TextField))) {
+      expect(field.enabled, isFalse);
+    }
   });
 
   testWidgets('shows a failed login in a SnackBar', (tester) async {

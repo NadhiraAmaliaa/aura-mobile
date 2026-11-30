@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../shared/utils/indo_date.dart';
+import '../../../attendance/data/models/attendance_models.dart';
 import '../../../attendance/presentation/attendance_day.dart';
 import '../../../attendance/presentation/providers/attendance_dashboard_notifier.dart';
 import '../../../attendance/presentation/providers/attendance_queue_controller.dart';
 import '../../../attendance/presentation/providers/trusted_attendance_date_provider.dart';
+import '../providers/home_dashboard_snapshot_provider.dart';
 import 'home_layout.dart';
 
 class HomeOverviewCard extends StatelessWidget {
@@ -156,85 +158,29 @@ class _AttendanceSummary extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dashboard = ref.watch(attendanceDashboardProvider);
-    final currentDate = ref.watch(trustedAttendanceDateProvider).value;
+    final trustedDate = ref.watch(trustedAttendanceDateProvider);
+    final currentDate = trustedDate.value;
+
+    // Before the live dashboard has anything to show (it still loads from the
+    // server first), show the user's snapshot stored on this device rather
+    // than a spinner; the live data replaces it as soon as it lands. Only once
+    // the trusted date is settled, so a snapshot from an earlier day is never
+    // taken for today's, not even for a frame. Display only: nothing else
+    // reads this snapshot.
+    if (dashboard.isLoading && !dashboard.hasValue && !dashboard.hasError) {
+      final snapshot = ref.watch(homeDashboardSnapshotProvider);
+      final dateSettled = trustedDate.hasValue || trustedDate.hasError;
+      if (snapshot.value case final stored? when dateSettled) {
+        return _Summary(data: stored, currentDate: currentDate);
+      }
+      // The snapshot is still being read (a few milliseconds as Home opens):
+      // keep its place, blank, rather than flash a spinner just before it.
+      if (snapshot.isLoading) return const _SummaryPlaceholder();
+    }
+
     return dashboard.when(
       skipLoadingOnRefresh: true,
-      data: (data) {
-        final today = data.today;
-        // A snapshot cached on an earlier day has no times for the trusted
-        // current date: show that date with the empty times instead.
-        final otherDay = isOtherAttendanceDay(today.date, currentDate);
-        final date = otherDay ? currentDate! : today.date;
-        // Home stays a compact summary (date + times); status, work mode,
-        // leave and holiday details live on the attendance screens.
-        final attendance = otherDay ? null : today.attendance;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                const CircleAvatar(
-                  radius: 15,
-                  backgroundColor: Color(0x334FA0D2),
-                  child: Icon(
-                    Icons.calendar_month_outlined,
-                    size: 18,
-                    color: Color(0xFFE8F4FF),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Absensi, ${formatIndoDate(date)}',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final stacked =
-                    constraints.maxWidth < 260 || HomeLayout.largeText(context);
-                final checkIn = _AttendanceTime(
-                  label: 'Check In',
-                  time: attendance?.checkInTime,
-                  icon: Icons.login_rounded,
-                  incoming: true,
-                );
-                final checkOut = _AttendanceTime(
-                  label: 'Check Out',
-                  time: attendance?.checkOutTime,
-                  icon: Icons.logout_rounded,
-                  incoming: false,
-                  mirrored: !stacked,
-                );
-                if (stacked) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [checkIn, const SizedBox(height: 14), checkOut],
-                  );
-                }
-                return Row(
-                  children: [
-                    Expanded(child: checkIn),
-                    Container(
-                      width: 1,
-                      height: 44,
-                      margin: const EdgeInsets.symmetric(horizontal: 12),
-                      color: const Color(0x337FAACB),
-                    ),
-                    Expanded(child: checkOut),
-                  ],
-                );
-              },
-            ),
-          ],
-        );
-      },
+      data: (data) => _Summary(data: data, currentDate: currentDate),
       loading: () => const Padding(
         padding: EdgeInsets.symmetric(vertical: 20),
         child: Center(
@@ -257,6 +203,121 @@ class _AttendanceSummary extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Holds the place of a [_Summary], invisible and inert, so the card keeps its
+/// size while the stored snapshot is read.
+class _SummaryPlaceholder extends StatelessWidget {
+  const _SummaryPlaceholder();
+
+  /// Any valid snapshot: only its layout is used, never shown.
+  static const _layout = AttendanceDashboardModel(
+    today: AttendanceTodayModel(
+      date: '2000-01-01',
+      isWorkingDay: true,
+      workHours: WorkHoursModel(),
+    ),
+    summary: MonthlySummaryModel(month: '2000-01'),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return const Visibility(
+      visible: false,
+      maintainState: true,
+      maintainAnimation: true,
+      maintainSize: true,
+      child: _Summary(data: _layout, currentDate: null),
+    );
+  }
+}
+
+/// The date and today's check-in / check-out times of a dashboard snapshot.
+class _Summary extends StatelessWidget {
+  const _Summary({required this.data, required this.currentDate});
+
+  final AttendanceDashboardModel data;
+
+  /// The trusted current date, or `null` when it is unavailable.
+  final String? currentDate;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = data.today;
+    // A snapshot cached on an earlier day has no times for the trusted
+    // current date: show that date with the empty times instead.
+    final otherDay = isOtherAttendanceDay(today.date, currentDate);
+    final date = otherDay ? currentDate! : today.date;
+    // Home stays a compact summary (date + times); status, work mode, leave
+    // and holiday details live on the attendance screens.
+    final attendance = otherDay ? null : today.attendance;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const CircleAvatar(
+              radius: 15,
+              backgroundColor: Color(0x334FA0D2),
+              child: Icon(
+                Icons.calendar_month_outlined,
+                size: 18,
+                color: Color(0xFFE8F4FF),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Absensi, ${formatIndoDate(date)}',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final stacked =
+                constraints.maxWidth < 260 || HomeLayout.largeText(context);
+            final checkIn = _AttendanceTime(
+              label: 'Check In',
+              time: attendance?.checkInTime,
+              icon: Icons.login_rounded,
+              incoming: true,
+            );
+            final checkOut = _AttendanceTime(
+              label: 'Check Out',
+              time: attendance?.checkOutTime,
+              icon: Icons.logout_rounded,
+              incoming: false,
+              mirrored: !stacked,
+            );
+            if (stacked) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [checkIn, const SizedBox(height: 14), checkOut],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: checkIn),
+                Container(
+                  width: 1,
+                  height: 44,
+                  margin: const EdgeInsets.symmetric(horizontal: 12),
+                  color: const Color(0x337FAACB),
+                ),
+                Expanded(child: checkOut),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 }

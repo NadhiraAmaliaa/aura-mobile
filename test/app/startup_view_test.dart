@@ -2,17 +2,11 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:aura_mobile/app/bootstrap/bootstrap_gate.dart';
 import 'package:aura_mobile/app/bootstrap/offline_bootstrap_provider.dart';
 import 'package:aura_mobile/app/splash_page.dart';
 import 'package:aura_mobile/app/startup_view.dart';
-import 'package:aura_mobile/features/attendance/data/models/attendance_models.dart';
-import 'package:aura_mobile/features/attendance/presentation/providers/attendance_dashboard_notifier.dart';
-import 'package:aura_mobile/features/attendance/presentation/providers/attendance_queue_controller.dart';
-import 'package:aura_mobile/features/attendance/presentation/providers/trusted_attendance_date_provider.dart';
 import 'package:aura_mobile/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:aura_mobile/features/auth/presentation/providers/auth_state.dart';
-import 'package:aura_mobile/features/home/presentation/screens/home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -22,60 +16,44 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'startup_test_support.dart';
 
-// The startup presentation (SplashPage, and BootstrapGate's overlay over
-// Home), with the session and the bootstrap scripted. Routing and the real
-// providers are covered end to end in router/app_router_test.dart.
+// The startup presentation (SplashPage on the AURA backdrop), with the session
+// and the bootstrap scripted. Routing and the real providers are covered end
+// to end in router/app_router_test.dart.
 
 const _preview = bool.fromEnvironment('STARTUP_PREVIEW');
 const _pixelRatio = _preview ? 2.0 : 1.0;
 
 /// The background shared with the native launch screens.
-const _background = Color(0xFFE6F0FC);
-const _logoSize = Size(153, 80);
+const _background = Color(0xFFE4F2FC);
+const _logoSize = Size(160, 160 * 251 / 480);
 
 /// The logo, the only image on a startup page. Not found by semantics label:
 /// the page holds back the app's first frame until the logo is decoded, which
 /// never happens under the test's fake clock, and semantics are only flushed
 /// with a frame that has been released.
 final _logo = find.byType(Image);
-final _progressBar = find.byType(LinearProgressIndicator);
+final _progress = find.byWidgetPredicate(
+  (widget) => widget is ProgressIndicator,
+);
 const _retry = 'Coba Lagi';
 
-/// The bootstrap gate is holding the app (whether or not it shows anything).
-final _holding = find.byType(StartupOverlay);
-
-/// The tap-blocking barrier of the gate.
-final _barrier = find.descendant(
-  of: _holding,
-  matching: find.byType(ModalBarrier),
+/// The backdrop's fade, the only one inside a startup page.
+final _backdropFade = find.descendant(
+  of: find.byType(StartupScaffold),
+  matching: find.byType(FadeTransition),
 );
-
-/// The logo on the gate's visible card.
-final _card = find.descendant(of: _holding, matching: find.byType(Image));
-
-/// The gate's white card.
-final _cardSurface = find.descendant(
-  of: _holding,
-  matching: find.byWidgetPredicate(
-    (widget) =>
-        widget is DecoratedBox &&
-        widget.decoration is BoxDecoration &&
-        (widget.decoration as BoxDecoration).color == Colors.white,
-  ),
-);
-
-/// Home's own dashboard card, with its data at hand.
-class _StubDashboard extends AttendanceDashboardNotifier {
-  @override
-  Future<AttendanceDashboardModel> build() async => startupDashboard;
-}
 
 const _phones = [
-  Size(320, 568),
-  Size(360, 800),
+  Size(320, 568), // small, 16:9
+  Size(360, 640), // the reference's own 9:16
+  Size(360, 800), // long, 20:9
   Size(393, 852),
+  Size(412, 915),
   Size(430, 932),
 ];
+
+/// Beyond phones: a tablet and a phone on its side.
+const _otherScreens = [Size(800, 1280), Size(852, 393)];
 
 /// A session restore driven by the test: each build (the first load, then
 /// every retry) waits on the next completer.
@@ -84,13 +62,9 @@ class _ScriptedAuth extends AuthNotifier {
 
   final List<Completer<AuthState>> attempts;
   int builds = 0;
-  bool loggedOut = false;
 
   @override
   Future<AuthState> build() => attempts[builds++].future;
-
-  @override
-  Future<void> logout() async => loggedOut = true;
 }
 
 /// An offline bootstrap driven by the test.
@@ -113,16 +87,29 @@ class _ScriptedBootstrap extends OfflineBootstrap {
 Exception get _storageFailure =>
     PlatformException(code: 'BadPaddingException', message: 'keystore');
 
-/// Pumps [page] on a [size] phone with a status bar, with the device in dark
-/// mode: the startup pages must stay light regardless. [gated] wraps the
-/// navigator in the [BootstrapGate], as `AuraApp` does.
+/// The splash with the session still resolving.
+List<Override> _resolving() => [
+  authProvider.overrideWith(() => _ScriptedAuth([Completer()])),
+];
+
+/// The splash for a signed-in user whose data [bootstrap] prepares.
+List<Override> _signedIn(_ScriptedBootstrap bootstrap) => [
+  authProvider.overrideWith(
+    () => _ScriptedAuth([
+      Completer()..complete(const AuthState.authenticated(startupUser)),
+    ]),
+  ),
+  offlineBootstrapProvider.overrideWith(() => bootstrap),
+];
+
+/// Pumps [page] on a [size] screen with a status bar, with the device in dark
+/// mode: the startup pages must stay light regardless.
 Future<void> _pump(
   WidgetTester tester,
   Widget page, {
   required List<Override> overrides,
   Size size = const Size(393, 852),
   double textScale = 1,
-  bool gated = false,
 }) async {
   tester.view.physicalSize = size * _pixelRatio;
   tester.view.devicePixelRatio = _pixelRatio;
@@ -148,7 +135,7 @@ Future<void> _pump(
           ).copyWith(textScaler: TextScaler.linear(textScale)),
           child: RepaintBoundary(
             key: const ValueKey('startup-preview'),
-            child: gated ? BootstrapGate(child: child!) : child,
+            child: child!,
           ),
         ),
         home: page,
@@ -157,21 +144,31 @@ Future<void> _pump(
   );
 }
 
-/// Writes `build/startup-preview/<name>.png` when run with STARTUP_PREVIEW.
-Future<void> _capturePreview(WidgetTester tester, String name) async {
-  if (!_preview) return;
+/// Renders the page as it is on screen, the logo decoded and the backdrop
+/// fully in.
+Future<ui.Image> _render(WidgetTester tester, {double pixelRatio = 1}) async {
   await tester.runAsync(() async {
     final context = tester.element(find.byType(Scaffold).first);
     for (final image in tester.widgetList<Image>(find.byType(Image))) {
       await precacheImage(image.image, context);
     }
   });
-  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+  final image = await tester.runAsync(
+    () => tester
+        .renderObject<RenderRepaintBoundary>(
+          find.byKey(const ValueKey('startup-preview')),
+        )
+        .toImage(pixelRatio: pixelRatio),
+  );
+  return image!;
+}
+
+/// Writes `build/startup-preview/<name>.png` when run with STARTUP_PREVIEW.
+Future<void> _capturePreview(WidgetTester tester, String name) async {
+  if (!_preview) return;
+  final image = await _render(tester, pixelRatio: _pixelRatio);
   await tester.runAsync(() async {
-    final boundary = tester.renderObject<RenderRepaintBoundary>(
-      find.byKey(const ValueKey('startup-preview')),
-    );
-    final image = await boundary.toImage(pixelRatio: _pixelRatio);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     await Directory('build/startup-preview').create(recursive: true);
     await File(
@@ -200,6 +197,9 @@ void _expectCentredLogo(WidgetTester tester, Size screen) {
   expect(tester.getCenter(_logo), Offset(screen.width / 2, screen.height / 2));
 }
 
+double _backdropOpacity(WidgetTester tester) =>
+    tester.widget<FadeTransition>(_backdropFade).opacity.value;
+
 void main() {
   setUpAll(() async {
     // Real Roboto for previews; the test font is used otherwise.
@@ -224,6 +224,32 @@ void main() {
   });
 
   group('SplashPage', () {
+    // Must stay the first test to show a startup page: only the app run's
+    // first one continues the native launch screen.
+    testWidgets('fades the backdrop in once, over the launch screen blue', (
+      tester,
+    ) async {
+      await _pump(tester, const SplashPage(), overrides: _resolving());
+
+      // The first frame is the native launch screen exactly: the plain blue
+      // and the logo, already in place and fully drawn.
+      expect(_backdropOpacity(tester), 0);
+      expect(find.ancestor(of: _logo, matching: _backdropFade), findsNothing);
+      _expectCentredLogo(tester, const Size(393, 852));
+
+      // It starts with the next frame and takes under half a second.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(_backdropOpacity(tester), allOf(greaterThan(0), lessThan(1)));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(_backdropOpacity(tester), 1);
+
+      // Any later startup page (e.g. a failure after signing in) has it at
+      // once.
+      await _pump(tester, const SplashPage(), overrides: _resolving());
+      expect(_backdropOpacity(tester), 1);
+    });
+
     testWidgets('continues the launch screen: only the centred logo', (
       tester,
     ) async {
@@ -232,219 +258,168 @@ void main() {
           tester,
           const SplashPage(),
           size: screen,
-          overrides: [
-            authProvider.overrideWith(() => _ScriptedAuth([Completer()])),
-          ],
+          overrides: _resolving(),
         );
 
         _expectStartupLook(tester);
         _expectCentredLogo(tester, screen);
-        // No status text and, at first, no progress either.
+        // No status text and no progress, now or later.
         expect(find.byType(Text), findsNothing);
-        expect(_progressBar, findsNothing);
+        expect(_progress, findsNothing);
+        await tester.pump(const Duration(seconds: 3));
+        expect(_progress, findsNothing);
+        _expectCentredLogo(tester, screen);
+
+        await _capturePreview(
+          tester,
+          'splash_${screen.width.toInt()}x${screen.height.toInt()}',
+        );
       }
-      await _capturePreview(tester, 'splash_logo');
     });
 
-    testWidgets('shows the bar only after half a second, below the logo', (
+    testWidgets('the backdrop keeps to the corners, clear of the logo', (
       tester,
     ) async {
-      const screen = Size(393, 852);
-      await _pump(
-        tester,
-        const SplashPage(),
-        overrides: [
-          authProvider.overrideWith(() => _ScriptedAuth([Completer()])),
-        ],
-      );
-      final logo = tester.getRect(_logo);
-
-      await tester.pump(const Duration(milliseconds: 499));
-      expect(_progressBar, findsNothing);
-
-      await tester.pump(const Duration(milliseconds: 1));
-      expect(_progressBar, findsOneWidget);
-
-      // The logo has not moved; the slim bar hangs centred below it.
-      expect(tester.getRect(_logo), logo);
-      final bar = tester.getRect(_progressBar);
-      expect(bar.size, const Size(64, 3));
-      expect(bar.center.dx, screen.width / 2);
-      expect(bar.top, logo.bottom + 40);
-      // Mid-sweep, so the preview shows the moving segment too.
-      await tester.pump(const Duration(milliseconds: 700));
-      await _capturePreview(tester, 'splash_bar');
-    });
-
-    testWidgets('a quick startup never shows the bar', (tester) async {
-      await _pump(
-        tester,
-        const SplashPage(),
-        overrides: [
-          authProvider.overrideWith(() => _ScriptedAuth([Completer()])),
-        ],
-      );
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(_progressBar, findsNothing);
-
-      // Navigated away before the delay: nothing lingers (no pending timer).
-      await tester.pumpWidget(const SizedBox());
-      await tester.pump(const Duration(seconds: 1));
-    });
-
-    testWidgets(
-      'a failed restore explains and retries, with progress at once',
-      (tester) async {
-        final attempts = [Completer<AuthState>(), Completer<AuthState>()];
-        final auth = _ScriptedAuth(attempts);
+      for (final screen in [..._phones, ..._otherScreens]) {
         await _pump(
           tester,
           const SplashPage(),
-          overrides: [authProvider.overrideWith(() => auth)],
+          size: screen,
+          overrides: _resolving(),
         );
+        final image = await _render(tester);
+        final pixels = (await tester.runAsync(
+          () => image.toByteData(format: ui.ImageByteFormat.rawRgba),
+        ))!;
+        int red(int x, int y) => pixels.getUint8((y * image.width + x) * 4);
 
-        attempts[0].completeError(_storageFailure);
-        await tester.pump();
-
-        _expectStartupLook(tester);
-        expect(_logo, findsOneWidget);
-        expect(find.text('Gagal memuat sesi'), findsOneWidget);
+        final where = '${screen.width.toInt()}x${screen.height.toInt()}';
+        // Around the logo only the base blue and its light glow: no curve,
+        // shadow or swell comes near it.
+        final logo = tester.getRect(_logo);
+        final around = logo.inflate(40);
+        var darkest = 255;
+        for (var y = around.top.floor(); y < around.bottom.ceil(); y++) {
+          for (var x = around.left.floor(); x < around.right.ceil(); x++) {
+            if (logo.inflate(4).contains(Offset(x + 0.5, y + 0.5))) continue;
+            darkest = red(x, y) < darkest ? red(x, y) : darkest;
+          }
+        }
+        expect(darkest, greaterThanOrEqualTo(0xE2), reason: where);
+        // The blue swell fills the bottom right corner.
         expect(
-          find.text(
-            'Terjadi kendala saat membaca data sesi di perangkat ini. '
-            'Silakan coba lagi.',
-          ),
-          findsOneWidget,
+          red(image.width - 3, image.height - 3),
+          lessThanOrEqualTo(0xD6),
+          reason: where,
         );
-        expect(_progressBar, findsNothing);
-        await _capturePreview(tester, 'splash_failure');
+        image.dispose();
+        if (_otherScreens.contains(screen)) {
+          await _capturePreview(
+            tester,
+            'splash_${screen.width.toInt()}x${screen.height.toInt()}',
+          );
+        }
+      }
+    });
 
-        await tester.tap(find.text(_retry));
-        await tester.pump();
-
-        expect(auth.builds, 2);
-        expect(find.text('Gagal memuat sesi'), findsNothing);
-        expect(_progressBar, findsOneWidget);
-        _expectCentredLogo(tester, const Size(393, 852));
-      },
-    );
-  });
-
-  group('Bootstrap overlay', () {
-    // Home for a signed-in user, held by the gate while [bootstrap] runs.
-    Future<_ScriptedAuth> pumpHeldHome(
-      WidgetTester tester,
-      _ScriptedBootstrap bootstrap, {
-      Size size = const Size(393, 852),
-      double textScale = 1,
-    }) async {
-      final auth = _ScriptedAuth([
-        Completer()..complete(const AuthState.authenticated(startupUser)),
-      ]);
+    testWidgets('a failed restore explains, and its retry stays in place', (
+      tester,
+    ) async {
+      final attempts = [Completer<AuthState>(), Completer<AuthState>()];
+      final auth = _ScriptedAuth(attempts);
       await _pump(
         tester,
-        const HomeScreen(),
-        gated: true,
-        size: size,
-        textScale: textScale,
+        const SplashPage(),
         overrides: [
           authProvider.overrideWith(() => auth),
-          offlineBootstrapProvider.overrideWith(() => bootstrap),
-          attendanceDashboardProvider.overrideWith(_StubDashboard.new),
-          pendingAttendanceCountProvider.overrideWith((ref) => 0),
-          trustedAttendanceDateProvider.overrideWithValue(
-            const AsyncData('2026-07-22'),
+          offlineBootstrapProvider.overrideWith(
+            () => _ScriptedBootstrap(Completer()),
           ),
         ],
       );
-      // The session resolves; the gate takes hold.
+
+      attempts[0].completeError(_storageFailure);
       await tester.pump();
-      return auth;
-    }
 
-    testWidgets('holds Home at once, and shows the card only after 0.5s', (
-      tester,
-    ) async {
-      const screen = Size(393, 852);
-      final auth = await pumpHeldHome(tester, _ScriptedBootstrap(Completer()));
-
-      expect(find.byType(HomeScreen), findsOneWidget);
-      expect(_barrier, findsOneWidget);
-      expect(_card, findsNothing);
-      // Home is out of reach before anything shows: its sign-out button
-      // does nothing.
-      await tester.tap(find.byTooltip('Keluar'), warnIfMissed: false);
-      expect(auth.loggedOut, isFalse);
-
-      await tester.pump(const Duration(milliseconds: 499));
-      expect(_card, findsNothing);
-      await tester.pump(const Duration(milliseconds: 1));
-      expect(_card, findsOneWidget);
-
-      // Home dimmed with AURA's navy, the logo and the slim bar on a white
-      // card in the middle, and no text.
+      _expectStartupLook(tester);
+      expect(_logo, findsOneWidget);
+      expect(find.text('Gagal memuat sesi'), findsOneWidget);
       expect(
-        find.descendant(
-          of: _holding,
-          matching: find.byWidgetPredicate(
-            (widget) =>
-                widget is ColoredBox && widget.color == const Color(0x420B2545),
-          ),
+        find.text(
+          'Terjadi kendala saat membaca data sesi di perangkat ini. '
+          'Silakan coba lagi.',
         ),
         findsOneWidget,
       );
-      expect(tester.getSize(_card).width, 104);
+      expect(_progress, findsNothing);
+      await _capturePreview(tester, 'splash_failure');
+
+      await tester.tap(find.text(_retry));
+      await tester.pump();
+
+      // The page stays; the button spins and takes no more taps.
+      expect(auth.builds, 2);
+      expect(find.text('Gagal memuat sesi'), findsOneWidget);
       expect(
-        find.descendant(of: _holding, matching: _progressBar),
+        find.descendant(
+          of: find.byType(FilledButton),
+          matching: find.byType(CircularProgressIndicator),
+        ),
         findsOneWidget,
       );
+      expect(find.text(_retry), findsNothing);
       expect(
-        find.descendant(of: _holding, matching: find.byType(Text)),
-        findsNothing,
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
       );
-      final card = tester.getCenter(_cardSurface);
-      expect(card.dx, screen.width / 2);
-      // Centred in the safe area (24dp status bar, 16dp bottom inset).
-      expect(card.dy, closeTo(screen.height / 2 + 4, 0.5));
+      await _capturePreview(tester, 'splash_retrying');
 
-      await tester.pump(const Duration(milliseconds: 200));
-      await _capturePreview(tester, 'overlay_loading');
-    });
-
-    testWidgets('a quick preparation never shows the card', (tester) async {
-      final first = Completer<int?>();
-      await pumpHeldHome(tester, _ScriptedBootstrap(first));
-      expect(_barrier, findsOneWidget);
-
-      // Ready just before the card is due: the overlay leaves while its
-      // reveal would fall due, and lets taps through as it goes.
-      await tester.pump(const Duration(milliseconds: 450));
-      first.complete(startupUser.id);
+      // Failing again settles back to the failure, ready to retry.
+      attempts[1].completeError(_storageFailure);
       await tester.pump();
-      final release = tester.widget<IgnorePointer>(
-        find.ancestor(of: _holding, matching: find.byType(IgnorePointer)).first,
-      );
-      expect(release.ignoring, isTrue);
-
-      for (var i = 0; i < 4; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
-        expect(_card, findsNothing, reason: 'at ${450 + (i + 1) * 50}ms');
-      }
-      expect(_holding, findsNothing);
+      expect(find.text(_retry), findsOneWidget);
     });
 
-    testWidgets('a failure shows at once, over Home; retry shows progress', (
+    testWidgets('a retry it did not ask for keeps the plain logo', (
+      tester,
+    ) async {
+      final attempts = [Completer<AuthState>(), Completer<AuthState>()];
+      await _pump(
+        tester,
+        const SplashPage(),
+        overrides: [authProvider.overrideWith(() => _ScriptedAuth(attempts))],
+      );
+      attempts[0].completeError(_storageFailure);
+      await tester.pump();
+      expect(find.text('Gagal memuat sesi'), findsOneWidget);
+
+      // As Riverpod's automatic retry does: the step runs again, keeping its
+      // error meanwhile. Nothing failed for good yet, so nothing to explain.
+      ProviderScope.containerOf(
+        tester.element(find.byType(SplashPage)),
+      ).invalidate(authProvider);
+      await tester.pump();
+
+      expect(find.text('Gagal memuat sesi'), findsNothing);
+      expect(_progress, findsNothing);
+      _expectCentredLogo(tester, const Size(393, 852));
+    });
+
+    testWidgets('a failed preparation explains, and retries in place', (
       tester,
     ) async {
       final first = Completer<int?>();
       final bootstrap = _ScriptedBootstrap(first);
-      await pumpHeldHome(tester, bootstrap);
+      await _pump(tester, const SplashPage(), overrides: _signedIn(bootstrap));
+      await tester.pump();
+      // Signed in, data still being prepared: the plain logo.
+      expect(find.byType(StartupFailure), findsNothing);
+      _expectCentredLogo(tester, const Size(393, 852));
 
       first.completeError(const SocketException('offline'));
       await tester.pump();
+      await tester.pump();
 
-      // No half-second wait for a failure.
-      expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.text('Gagal menyiapkan data offline'), findsOneWidget);
       expect(
         find.text(
@@ -453,50 +428,49 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(
-        find.descendant(of: _holding, matching: _progressBar),
-        findsNothing,
-      );
-      await tester.pump(const Duration(milliseconds: 200));
-      await _capturePreview(tester, 'overlay_failure');
+      await _capturePreview(tester, 'splash_bootstrap_failure');
 
       await tester.tap(find.text(_retry));
       await tester.pump();
 
       expect(bootstrap.retries, 1);
-      expect(find.text('Gagal menyiapkan data offline'), findsNothing);
+      expect(find.text('Gagal menyiapkan data offline'), findsOneWidget);
       expect(
-        find.descendant(of: _holding, matching: _progressBar),
+        find.descendant(
+          of: find.byType(FilledButton),
+          matching: find.byType(CircularProgressIndicator),
+        ),
         findsOneWidget,
       );
     });
 
-    testWidgets('the failure card fits small phones and large text', (
-      tester,
-    ) async {
+    testWidgets('the failure fits small phones and large text', (tester) async {
       for (final screen in _phones) {
         for (final scale in [1.0, 1.3, 2.0]) {
           final first = Completer<int?>();
           final bootstrap = _ScriptedBootstrap(first);
-          await pumpHeldHome(tester, bootstrap, size: screen, textScale: scale);
+          await _pump(
+            tester,
+            const SplashPage(),
+            size: screen,
+            textScale: scale,
+            overrides: _signedIn(bootstrap),
+          );
+          await tester.pump();
           first.completeError(const SocketException('offline'));
           await tester.pump();
-          await tester.pump(const Duration(milliseconds: 200));
+          await tester.pump();
 
           final where = '${screen.width}dp at ${scale}x';
           expect(tester.takeException(), isNull, reason: where);
           if (screen.width == 320 && scale == 2.0) {
-            await _capturePreview(tester, 'overlay_failure_320_x2');
+            await _capturePreview(tester, 'splash_failure_320_x2');
           }
 
           // Reachable (scrolling if needed) and working.
-          final retry = find.descendant(
-            of: _holding,
-            matching: find.text(_retry),
-          );
-          await tester.ensureVisible(retry);
+          await tester.ensureVisible(find.text(_retry));
           await tester.pump();
-          await tester.tap(retry);
+          await tester.tap(find.text(_retry));
           expect(bootstrap.retries, 1, reason: where);
         }
       }

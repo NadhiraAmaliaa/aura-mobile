@@ -34,8 +34,8 @@ bool isOfflineBootstrapReady(
 /// session — the bootstrap resolves immediately without touching the network.
 /// Otherwise it fetches and persists whatever is missing, which requires
 /// connectivity; a fresh login while offline therefore surfaces an error that
-/// the bootstrap gate (over Home, see `BootstrapGate`) presents with a retry,
-/// instead of silently failing later inside the Attendance flow.
+/// the splash (see `SplashPage`) presents with a retry, instead of silently
+/// failing later inside the Attendance flow.
 ///
 /// The bootstrap is strictly scoped to [currentUserIdProvider]: it never reads
 /// or writes another user's cache, and it re-runs when the active user changes.
@@ -100,7 +100,7 @@ class OfflineBootstrap extends _$OfflineBootstrap {
   /// the bootstrap so the user can enter the app, where the Attendance flow then
   /// surfaces the "no locations" warning and blocks WFO. A genuinely
   /// never-synced cache with an unreachable backend still throws, so the
-  /// bootstrap gate can offer a retry.
+  /// splash can offer a retry.
   Future<void> _ensureOffices() async {
     final store = await ref.read(officeConfigCacheStoreProvider.future);
     if (await store.isInitialized()) return;

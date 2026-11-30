@@ -59,14 +59,18 @@ GoRouter router(Ref ref) {
         return atLogin ? null : RoutePaths.login;
       }
 
-      // Authenticated, but the minimum offline dataset may still be in
-      // preparation. Home shows at once, held behind the bootstrap overlay
-      // (BootstrapGate) until the dataset is ready for this user; no other
-      // page is allowed meanwhile, so no feature screen starts working before
-      // its offline data exists.
+      // Authenticated, but the minimum offline dataset must be ready for this
+      // user before any page past sign-in opens, so no feature screen starts
+      // working before its offline data exists. The wait stays on the page
+      // already showing, with no loading page of its own: a cold start keeps
+      // the splash up (usually an instant cache hit), and a fresh sign-in
+      // keeps Login, its button still busy. A failure, once automatic retries
+      // are exhausted, is explained on the splash with a retry.
       final bootstrap = ref.read(offlineBootstrapProvider);
       if (!isOfflineBootstrapReady(bootstrap, userId: session.user.id)) {
-        return location == RoutePaths.home ? null : RoutePaths.home;
+        final failed = bootstrap.hasError && !bootstrap.isLoading;
+        if (atLogin && !failed) return null;
+        return atSplash ? null : RoutePaths.splash;
       }
 
       // Ready. Authenticated users have no business on splash/login.

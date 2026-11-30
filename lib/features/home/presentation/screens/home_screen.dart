@@ -60,8 +60,12 @@ class HomeScreen extends ConsumerWidget {
             ),
             child: SafeArea(
               child: RefreshIndicator(
-                onRefresh: () =>
-                    ref.read(attendanceDashboardProvider.notifier).refresh(),
+                // In place: the card keeps its times on screen while the pull
+                // indicator shows the request, and swaps them only for new
+                // data (a failed refresh keeps the last good snapshot).
+                onRefresh: () => ref
+                    .read(attendanceDashboardProvider.notifier)
+                    .silentRefresh(),
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 24),

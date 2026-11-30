@@ -1,54 +1,40 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-// The AURA startup look: the splash page and the overlay that holds the app
-// while the offline bootstrap finishes.
+// The AURA startup look, shared by the splash and its failure states.
 //
-// The splash mirrors the native launch screens (Android `colors.xml`,
-// `launch_background.xml` and `splash_icon.xml`; iOS `LaunchScreen.storyboard`
-// and `LaunchImage`): the same pale blue and the same logo, at the same size,
-// centred on the full screen. The native splash therefore hands over to
-// Flutter's first frame without any visible change.
+// The splash continues the native launch screens (Android `colors.xml`,
+// `launch_background.xml` and the `splash_icon` bitmaps; iOS
+// `LaunchScreen.storyboard` and `LaunchImage`): the same pale blue and the same
+// logo, at the same size, centred on the full screen. Flutter's first frame is
+// therefore identical to the launch screen. The soft curves of the AURA
+// backdrop, which the platforms' launch screens cannot draw (Android 12+ only
+// allows a plain colour and an icon), then fade in once, gently, over it.
 //
 // Light whatever the device theme, like Login and Home: the logo's navy
 // lettering is not legible on a dark background.
 
-const _background = Color(0xFFE6F0FC);
+/// AURA's pale blue: the launch screens' colour, and the backdrop's base.
+const _background = Color(0xFFE4F2FC);
 const _navy = Color(0xFF17487C);
-const _track = Color(0xFFD3E2F1);
 const _ink = Color(0xFF1C2B45);
 const _body = Color(0xFF3A4D6D);
 
-/// Dims the app behind the overlay card: AURA's deep navy, lightly.
-const _scrim = Color(0x420B2545);
-
 const _logoAsset = 'assets/branding/aura_logo.png';
 
-/// Width of the logo asset in pixels: never decoded larger than this.
+/// Size of the logo asset in pixels: never decoded larger than its width.
 const _logoAssetWidth = 480;
+const _logoAssetHeight = 251;
 
 /// Logo size in logical pixels. Keep in sync with the native launch screens.
-const _logoWidth = 153.0;
-const _logoHeight = 80.0;
+const _logoWidth = 160.0;
+const _logoHeight = _logoWidth * _logoAssetHeight / _logoAssetWidth;
 
-/// Logo width on the overlay card.
-const _cardLogoWidth = 104.0;
-
-const _barWidth = 64.0;
-const _barHeight = 3.0;
-
-/// Space between the bottom of the logo and the progress bar on the splash.
-const _barGap = 40.0;
-
-/// How long a startup step may run before its progress shows. Quick ones go
-/// straight on without a flash of progress; slower ones still get feedback.
-/// Visual only: navigation never waits on it.
-const _indicatorDelay = Duration(milliseconds: 500);
-
-/// How quickly the overlay comes and goes.
-const _overlayFade = Duration(milliseconds: 150);
+/// How long the backdrop takes to appear over the launch screen's plain blue.
+const _backdropFade = Duration(milliseconds: 450);
 
 final _theme = ThemeData(
   useMaterial3: true,
@@ -56,8 +42,9 @@ final _theme = ThemeData(
   scaffoldBackgroundColor: _background,
 );
 
-/// The frame of a startup page: the AURA background, dark status-bar icons and
-/// a fixed light theme.
+/// The frame of a startup page: the AURA backdrop behind [child], dark
+/// status-bar icons and a fixed light theme. The backdrop covers the whole
+/// screen, system bars included.
 class StartupScaffold extends StatelessWidget {
   const StartupScaffold({super.key, required this.child});
 
@@ -71,67 +58,46 @@ class StartupScaffold extends StatelessWidget {
         value: SystemUiOverlayStyle.dark.copyWith(
           statusBarColor: Colors.transparent,
         ),
-        child: Scaffold(backgroundColor: _background, body: child),
-      ),
-    );
-  }
-}
-
-/// The AURA logo alone at the centre of the screen, exactly where the native
-/// launch screen draws it, with a slim progress bar under it once startup has
-/// taken longer than half a second.
-///
-/// [immediate] shows the bar at once: used while a retry runs, when the user
-/// is knowingly waiting and feedback should not lag.
-class StartupProgress extends StatelessWidget {
-  const StartupProgress({super.key, this.immediate = false});
-
-  final bool immediate;
-
-  @override
-  Widget build(BuildContext context) {
-    // The logo alone decides the centre; the bar hangs below it, so showing
-    // it never moves the logo.
-    return Center(
-      child: SizedBox(
-        width: _logoWidth,
-        height: _logoHeight,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            const _Logo(),
-            Positioned(
-              top: _logoHeight + _barGap,
-              left: (_logoWidth - _barWidth) / 2,
-              child: _DelayedReveal(
-                immediate: immediate,
-                placeholder: const SizedBox(
-                  width: _barWidth,
-                  height: _barHeight,
-                ),
-                child: const _Bar(),
-              ),
-            ),
-          ],
+        child: Scaffold(
+          backgroundColor: _background,
+          body: Stack(
+            fit: StackFit.expand,
+            children: [const _Backdrop(), child],
+          ),
         ),
       ),
     );
   }
 }
 
+/// The AURA logo alone at the centre of the screen, exactly where the native
+/// launch screen draws it. Nothing else: no status text and no progress.
+class StartupLogo extends StatelessWidget {
+  const StartupLogo({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Center(child: _Logo());
+}
+
 /// A startup step that could not finish, as a page: the logo, what went wrong
 /// and a retry. Scrolls when the text is large or the screen short.
+///
+/// While [busy] (the retry the user asked for is running), the button shows a
+/// spinner and ignores taps, so the page stays put instead of flashing back to
+/// the plain splash and again to the failure.
 class StartupFailure extends StatelessWidget {
   const StartupFailure({
     super.key,
     required this.title,
     required this.message,
     required this.onRetry,
+    this.busy = false,
   });
 
   final String title;
   final String message;
   final VoidCallback onRetry;
+  final bool busy;
 
   static const _padding = EdgeInsets.symmetric(horizontal: 32, vertical: 24);
 
@@ -151,250 +117,99 @@ class StartupFailure extends StatelessWidget {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 360),
-                child: _FailureContent(
-                  title: title,
-                  message: message,
-                  onRetry: onRetry,
-                  logoWidth: _logoWidth,
-                  logoGap: 40,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Holds [child] (the app) behind [overlay] while [holding]: taps, keyboard
-/// focus and screen readers are kept out of it from the very first frame. The
-/// overlay fades away once released, without holding taps while it does.
-class StartupHold extends StatelessWidget {
-  const StartupHold({
-    super.key,
-    required this.holding,
-    required this.overlay,
-    required this.child,
-  });
-
-  final bool holding;
-  final Widget overlay;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    // The same structure whether holding or not, so [child] (the navigator)
-    // is never rebuilt from scratch when the hold starts or ends.
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        ExcludeSemantics(
-          excluding: holding,
-          child: ExcludeFocus(excluding: holding, child: child),
-        ),
-        AnimatedSwitcher(
-          duration: _overlayFade,
-          transitionBuilder: (overlay, animation) => FadeTransition(
-            opacity: animation,
-            child: _ReleaseWhenLeaving(animation: animation, child: overlay),
-          ),
-          child: holding ? overlay : const SizedBox.shrink(),
-        ),
-      ],
-    );
-  }
-}
-
-/// What holds the app while a startup step finishes behind it (see
-/// [StartupHold]): a barrier that blocks every tap at once and, only once the
-/// step has taken half a second (at once for a failure or a retry), a dimmed
-/// screen with a small AURA card: the progress bar, or what went wrong and a
-/// retry.
-class StartupOverlay extends StatelessWidget {
-  const StartupOverlay({
-    super.key,
-    required this.failed,
-    required this.retrying,
-    required this.failureTitle,
-    required this.failureMessage,
-    required this.onRetry,
-  });
-
-  /// The step failed for good: show [failureTitle], [failureMessage] and a
-  /// retry.
-  final bool failed;
-
-  /// A retry is running: show its progress at once.
-  final bool retrying;
-
-  final String failureTitle;
-  final String failureMessage;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Theme(
-      data: _theme,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Blocks every tap behind it (and hides the app from screen readers)
-          // before anything is visible.
-          const ModalBarrier(dismissible: false),
-          _DelayedReveal(
-            immediate: failed || retrying,
-            fadeIn: true,
-            child: ColoredBox(
-              color: _scrim,
-              child: SafeArea(
-                child: Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(24),
-                    child: _OverlayCard(
-                      child: failed
-                          ? _FailureContent(
-                              title: failureTitle,
-                              message: failureMessage,
-                              onRetry: onRetry,
-                              logoWidth: _cardLogoWidth,
-                              logoGap: 24,
-                            )
-                          : const Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                _Logo(width: _cardLogoWidth),
-                                SizedBox(height: 20),
-                                _Bar(),
-                              ],
-                            ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const _Logo(),
+                    const SizedBox(height: 40),
+                    Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: _ink,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 8),
+                    Text(
+                      message,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: _body,
+                        fontSize: 15,
+                        height: 1.45,
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                    _RetryButton(busy: busy, onPressed: onRetry),
+                  ],
                 ),
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The white card at the centre of the overlay.
-class _OverlayCard extends StatelessWidget {
-  const _OverlayCard({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 340),
-      child: DecoratedBox(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.all(Radius.circular(24)),
-          boxShadow: [
-            BoxShadow(
-              color: Color(0x2E0B2545),
-              blurRadius: 32,
-              offset: Offset(0, 12),
-            ),
-          ],
-        ),
-        // Gives the text its theme style and the button its ink.
-        child: Material(
-          type: MaterialType.transparency,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(28, 28, 28, 26),
-            child: child,
-          ),
         ),
       ),
     );
   }
 }
 
-/// The logo, what went wrong and a retry.
-class _FailureContent extends StatelessWidget {
-  const _FailureContent({
-    required this.title,
-    required this.message,
-    required this.onRetry,
-    required this.logoWidth,
-    required this.logoGap,
-  });
+class _RetryButton extends StatelessWidget {
+  const _RetryButton({required this.busy, required this.onPressed});
 
-  final String title;
-  final String message;
-  final VoidCallback onRetry;
-  final double logoWidth;
-  final double logoGap;
+  final bool busy;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _Logo(width: logoWidth),
-        SizedBox(height: logoGap),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: _ink,
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          message,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: _body, fontSize: 15, height: 1.45),
-        ),
-        const SizedBox(height: 28),
-        FilledButton(
-          onPressed: onRetry,
-          style: FilledButton.styleFrom(
-            backgroundColor: _navy,
-            foregroundColor: Colors.white,
-            minimumSize: const Size(160, 52),
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            shape: const StadiumBorder(),
-          ),
+    return FilledButton(
+      onPressed: busy ? null : onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: _navy,
+        foregroundColor: Colors.white,
+        // Busy is not disabled: the button keeps its colours.
+        disabledBackgroundColor: _navy,
+        disabledForegroundColor: Colors.white,
+        minimumSize: const Size(160, 52),
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        shape: const StadiumBorder(),
+      ),
+      child: busy
+          ? const SizedBox.square(
+              dimension: 22,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                color: Colors.white,
+                semanticsLabel: 'Mencoba lagi',
+              ),
+            )
           // Styled on the label, not via ButtonStyle.textStyle, so it keeps
           // the theme's font.
-          child: const Text(
-            'Coba Lagi',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.2,
+          : const Text(
+              'Coba Lagi',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.2,
+              ),
             ),
-          ),
-        ),
-      ],
     );
   }
 }
 
 /// The logo image, decoded at the size it is drawn (capped at the asset's own
 /// width, so it is never upscaled while decoding).
-ImageProvider _logoImage(BuildContext context, double width) =>
-    ResizeImage.resizeIfNeeded(
-      (width * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(
-        1,
-        _logoAssetWidth,
-      ),
-      null,
-      const AssetImage(_logoAsset),
-    );
+ImageProvider _logoImage(BuildContext context) => ResizeImage.resizeIfNeeded(
+  (_logoWidth * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(
+    1,
+    _logoAssetWidth,
+  ),
+  null,
+  const AssetImage(_logoAsset),
+);
 
 class _Logo extends StatefulWidget {
-  const _Logo({this.width = _logoWidth});
-
-  final double width;
+  const _Logo();
 
   @override
   State<_Logo> createState() => _LogoState();
@@ -418,7 +233,7 @@ class _LogoState extends State<_Logo> {
     binding.deferFirstFrame();
     unawaited(
       precacheImage(
-        _logoImage(context, widget.width),
+        _logoImage(context),
         context,
       ).whenComplete(binding.allowFirstFrame),
     );
@@ -427,9 +242,9 @@ class _LogoState extends State<_Logo> {
   @override
   Widget build(BuildContext context) {
     return Image(
-      image: _logoImage(context, widget.width),
-      width: widget.width,
-      height: widget.width * _logoHeight / _logoWidth,
+      image: _logoImage(context),
+      width: _logoWidth,
+      height: _logoHeight,
       fit: BoxFit.contain,
       gaplessPlayback: true,
       semanticLabel: 'AURA',
@@ -437,126 +252,248 @@ class _LogoState extends State<_Logo> {
   }
 }
 
-/// The slim AURA progress bar.
-class _Bar extends StatelessWidget {
-  const _Bar();
+/// The AURA backdrop: the pale blue with a light glow behind the logo and
+/// broad, soft curves in three corners (see [_BackdropPainter]).
+///
+/// The first one of the app run continues the native launch screen, which can
+/// only show the plain blue: it fades in over it, once. Any later startup page
+/// (a failure after signing in, for instance) shows it at once.
+class _Backdrop extends StatefulWidget {
+  const _Backdrop();
 
   @override
-  Widget build(BuildContext context) {
-    return const SizedBox(
-      width: _barWidth,
-      child: LinearProgressIndicator(
-        minHeight: _barHeight,
-        color: _navy,
-        backgroundColor: _track,
-        borderRadius: BorderRadius.all(Radius.circular(_barHeight / 2)),
-        semanticsLabel: 'Memuat',
-      ),
-    );
-  }
+  State<_Backdrop> createState() => _BackdropState();
 }
 
-/// Shows [child] once [_indicatorDelay] has passed, or at once when
-/// [immediate] (including if it becomes so while still waiting). Until then it
-/// shows [placeholder].
-class _DelayedReveal extends StatefulWidget {
-  const _DelayedReveal({
-    required this.immediate,
-    required this.child,
-    this.placeholder = const SizedBox.shrink(),
-    this.fadeIn = false,
-  });
+class _BackdropState extends State<_Backdrop>
+    with SingleTickerProviderStateMixin {
+  /// Whether a backdrop has already been shown in this app run.
+  static bool _shown = false;
 
-  final bool immediate;
-  final Widget child;
-  final Widget placeholder;
-
-  /// Fade [child] in quickly instead of showing it at once.
-  final bool fadeIn;
-
-  @override
-  State<_DelayedReveal> createState() => _DelayedRevealState();
-}
-
-class _DelayedRevealState extends State<_DelayedReveal> {
-  Timer? _timer;
-  late bool _shown = widget.immediate;
+  late final AnimationController _fade;
+  late final CurvedAnimation _opacity;
 
   @override
   void initState() {
     super.initState();
-    if (!_shown) {
-      _timer = Timer(_indicatorDelay, () {
-        // An overlay already on its way out never shows its card.
-        if (_Releasing.of(context)) return;
-        setState(() => _shown = true);
+    final handingOver = !_shown;
+    _shown = true;
+    _fade = AnimationController(
+      vsync: this,
+      duration: _backdropFade,
+      value: handingOver ? 0 : 1,
+    );
+    _opacity = CurvedAnimation(parent: _fade, curve: Curves.easeOut);
+    if (handingOver) {
+      // From the first frame on, which is the launch screen's exact copy.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_fade.forward());
       });
     }
   }
 
   @override
-  void didUpdateWidget(_DelayedReveal oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // E.g. a retry, or a failure, while still waiting: show it now.
-    if (widget.immediate && !_shown) {
-      _timer?.cancel();
-      _shown = true;
-    }
-  }
-
-  @override
   void dispose() {
-    _timer?.cancel();
+    _opacity.dispose();
+    _fade.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_shown) return widget.placeholder;
-    if (!widget.fadeIn) return widget.child;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: _overlayFade,
-      builder: (context, opacity, child) =>
-          Opacity(opacity: opacity, child: child),
-      child: widget.child,
+    return FadeTransition(
+      opacity: _opacity,
+      child: const RepaintBoundary(
+        child: CustomPaint(painter: _BackdropPainter()),
+      ),
     );
   }
 }
 
-/// Lets taps through an overlay that is fading away, and marks it as leaving.
-class _ReleaseWhenLeaving extends AnimatedWidget {
-  const _ReleaseWhenLeaving({
-    required Animation<double> animation,
-    required this.child,
-  }) : super(listenable: animation);
+/// Paints the AURA backdrop over the base blue (which the scaffold provides).
+///
+/// Traced from the approved 720×1280 reference: a large pale disc in the top
+/// left corner with a soft shadow round it, a broad blue swell rising from the
+/// bottom right, a translucent pale disc over the bottom left, a light glow
+/// behind the logo and a faint deepening of the blue along the top edge.
+///
+/// Every measure below is in the reference's pixels, scaled by the screen's
+/// width (by its height on short, wide screens, so the curves never crowd the
+/// logo), and each shape keeps to its own corner. On a taller phone the
+/// corners simply sit further apart around the centred logo.
+class _BackdropPainter extends CustomPainter {
+  const _BackdropPainter();
 
-  final Widget child;
+  /// Width of the reference, and its height-to-width ratio.
+  static const _referenceWidth = 720.0;
+  static const _referenceAspect = 16 / 9;
 
   @override
-  Widget build(BuildContext context) {
-    final status = (listenable as Animation<double>).status;
-    final leaving =
-        status == AnimationStatus.reverse ||
-        status == AnimationStatus.dismissed;
-    // The same structure either way, so the overlay keeps its state.
-    return IgnorePointer(
-      ignoring: leaving,
-      child: _Releasing(releasing: leaving, child: child),
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final s =
+        math.min(size.width, size.height / _referenceAspect) / _referenceWidth;
+
+    // A faint deepening of the blue along the top edge.
+    canvas.drawRect(
+      Offset.zero & Size(size.width, 260 * s),
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x33C3E0F8), Color(0x00C3E0F8)],
+        ).createShader(Offset.zero & Size(size.width, 260 * s)),
+    );
+
+    // The light behind the logo.
+    final centre = size.center(Offset.zero);
+    _disc(
+      canvas,
+      centre,
+      330 * s,
+      const RadialGradient(
+        colors: [
+          Color(0x73FFFFFF),
+          Color(0x52FFFFFF),
+          Color(0x1AFFFFFF),
+          Color(0x00FFFFFF),
+        ],
+        stops: [0, 0.45, 0.78, 1],
+      ),
+    );
+
+    // Bottom right: the blue swell, deepest along its rim.
+    final swell = Offset(size.width + 309 * s, size.height + 960 * s);
+    final swellRadius = 1290 * s;
+    _disc(
+      canvas,
+      swell,
+      swellRadius,
+      _rim(swellRadius, s, const [
+        (-240, Color(0xFFD2EAFC)),
+        (-180, Color(0xFFD0E9FC)),
+        (-120, Color(0xFFCDE7FC)),
+        (-80, Color(0xFFC8E5FC)),
+        (-40, Color(0xFFC4E2FC)),
+        (0, Color(0xFFC2E1FC)),
+      ]),
+    );
+
+    // Bottom left: a translucent, slightly cyan disc over the base and the
+    // swell (which shows through it almost unchanged), with a faint shadow
+    // above it and a bright rim.
+    final lower = Offset(-80 * s, size.height + 628 * s);
+    final lowerRadius = 793 * s;
+    _shadow(canvas, lower, lowerRadius, 110 * s, const Color(0x40B4D8F7));
+    _disc(
+      canvas,
+      lower,
+      lowerRadius,
+      _rim(lowerRadius, s, const [
+        (-90, Color(0x8CD0EEFC)),
+        (-47, Color(0x8CD9F3FC)),
+        (-17, Color(0x8CE2F7FC)),
+        (-4, Color(0xA6F0FBFF)),
+        (0, Color(0xB3F4FCFF)),
+      ]),
+    );
+    _edge(canvas, lower, lowerRadius, s, const Color(0x66FFFFFF));
+
+    // Top left: the pale disc with a soft shadow round it and a bright rim.
+    final upper = Offset(-258 * s, -212 * s);
+    final upperRadius = 548 * s;
+    _shadow(canvas, upper, upperRadius, 150 * s, const Color(0x6BB4D8F7));
+    _disc(
+      canvas,
+      upper,
+      upperRadius,
+      _rim(upperRadius, s, const [
+        (-64, Color(0x2EFFFFFF)),
+        (-32, Color(0x38FFFFFF)),
+        (-16, Color(0x47FFFFFF)),
+        (-6, Color(0x61FFFFFF)),
+        (0, Color(0x80FFFFFF)),
+      ]),
+    );
+    _edge(canvas, upper, upperRadius, s, const Color(0x8CFFFFFF));
+  }
+
+  /// A radial gradient for a disc of [radius], from colour stops given as
+  /// distances to its rim (negative: inside) in reference pixels, scaled by
+  /// [s]. Inside the innermost stop it keeps that stop's colour.
+  static RadialGradient _rim(
+    double radius,
+    double s,
+    List<(double, Color)> stops,
+  ) {
+    double at(double offset) => ((radius + offset * s) / radius).clamp(0, 1);
+    return RadialGradient(
+      colors: [for (final (_, colour) in stops) colour],
+      stops: [for (final (offset, _) in stops) at(offset)],
     );
   }
-}
 
-/// Whether the overlay below is fading away (see [_ReleaseWhenLeaving]).
-class _Releasing extends InheritedWidget {
-  const _Releasing({required this.releasing, required super.child});
+  static void _disc(
+    Canvas canvas,
+    Offset centre,
+    double radius,
+    RadialGradient gradient,
+  ) {
+    final bounds = Rect.fromCircle(center: centre, radius: radius);
+    canvas.drawCircle(
+      centre,
+      radius,
+      Paint()..shader = gradient.createShader(bounds),
+    );
+  }
 
-  final bool releasing;
+  /// A soft shadow just outside the disc at [centre], fading out over
+  /// [spread].
+  static void _shadow(
+    Canvas canvas,
+    Offset centre,
+    double radius,
+    double spread,
+    Color colour,
+  ) {
+    final outer = radius + spread;
+    final start = radius / outer;
+    final bounds = Rect.fromCircle(center: centre, radius: outer);
+    canvas.drawCircle(
+      centre,
+      outer,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            colour.withValues(alpha: 0),
+            colour.withValues(alpha: 0),
+            colour,
+            colour.withValues(alpha: colour.a * 0.45),
+            colour.withValues(alpha: 0),
+          ],
+          stops: [0, start, start, start + (1 - start) * 0.35, 1],
+        ).createShader(bounds),
+    );
+  }
 
-  /// Read without depending on it: checked when a delayed reveal is due.
-  static bool of(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<_Releasing>()?.releasing ?? false;
+  /// The thin bright line along a disc's rim.
+  static void _edge(
+    Canvas canvas,
+    Offset centre,
+    double radius,
+    double s,
+    Color colour,
+  ) {
+    canvas.drawCircle(
+      centre,
+      radius - 1,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(1, 2.4 * s)
+        ..color = colour,
+    );
+  }
 
   @override
-  bool updateShouldNotify(_Releasing oldWidget) => false;
+  bool shouldRepaint(_BackdropPainter oldDelegate) => false;
 }

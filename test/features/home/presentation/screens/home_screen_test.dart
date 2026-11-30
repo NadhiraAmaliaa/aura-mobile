@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:aura_mobile/app/router/routes.dart';
+import 'package:aura_mobile/features/attendance/data/local/dashboard_cache_store.dart';
+import 'package:aura_mobile/features/attendance/data/local/offline_providers.dart';
 import 'package:aura_mobile/features/attendance/data/models/attendance_models.dart';
 import 'package:aura_mobile/features/attendance/presentation/providers/attendance_dashboard_notifier.dart';
 import 'package:aura_mobile/features/attendance/presentation/providers/attendance_queue_controller.dart';
@@ -50,6 +52,37 @@ const _dashboard = AttendanceDashboardModel(
   summary: MonthlySummaryModel(month: '2026-07'),
 );
 
+/// The same day, after the check-out was recorded too.
+final _checkedOut = _dashboard.copyWith(
+  today: _dashboard.today.copyWith(
+    attendance: _dashboard.today.attendance!.copyWith(checkOutTime: '16:05'),
+  ),
+);
+
+/// The same day, before any check-in.
+final _notCheckedIn = _dashboard.copyWith(
+  today: _dashboard.today.copyWith(attendance: null),
+);
+
+/// Dashboard snapshots stored on the device, by user id. Reads wait for
+/// [gate] when one is set.
+class _StoredDashboards implements DashboardCacheStore {
+  _StoredDashboards(this.byUser, {this.gate});
+
+  final Map<int, AttendanceDashboardModel> byUser;
+  final Completer<void>? gate;
+
+  @override
+  Future<AttendanceDashboardModel?> read(int userId) async {
+    await gate?.future;
+    return byUser[userId];
+  }
+
+  @override
+  Future<void> save(int userId, AttendanceDashboardModel dashboard) async =>
+      byUser[userId] = dashboard;
+}
+
 class _Auth extends AuthNotifier {
   _Auth(this.user);
 
@@ -84,6 +117,13 @@ class _Dashboard extends AttendanceDashboardNotifier {
     state = const AsyncLoading();
     state = await AsyncValue.guard(load);
   }
+
+  @override
+  Future<void> silentRefresh() async {
+    loads++;
+    final refreshed = await AsyncValue.guard(load);
+    if (refreshed is AsyncData<AttendanceDashboardModel>) state = refreshed;
+  }
 }
 
 Future<
@@ -101,6 +141,9 @@ _pumpHome(
   Future<AttendanceDashboardModel> Function()? load,
   int pending = 0,
   AsyncValue<String?> currentDate = const AsyncData('2026-07-22'),
+  Stream<String?>? currentDates,
+  Map<int, AttendanceDashboardModel> stored = const {},
+  Completer<void>? storedRead,
   double width = 390,
   double height = 1000,
   double textScale = 1,
@@ -119,7 +162,13 @@ _pumpHome(
       authProvider.overrideWith(() => auth),
       attendanceDashboardProvider.overrideWith(() => dashboard),
       pendingAttendanceCountProvider.overrideWith((ref) => pending),
-      trustedAttendanceDateProvider.overrideWithValue(currentDate),
+      if (currentDates != null)
+        trustedAttendanceDateProvider.overrideWith((ref) => currentDates)
+      else
+        trustedAttendanceDateProvider.overrideWithValue(currentDate),
+      dashboardCacheStoreProvider.overrideWith(
+        (ref) async => _StoredDashboards({...stored}, gate: storedRead),
+      ),
     ],
   );
   addTearDown(container.dispose);
@@ -466,14 +515,169 @@ void main() {
     }
   });
 
-  testWidgets('pull to refresh uses the existing dashboard notifier', (
+  testWidgets('pull to refresh keeps the times on screen while it reloads', (
     tester,
   ) async {
-    final harness = await _pumpHome(tester);
+    final reload = Completer<AttendanceDashboardModel>();
+    var calls = 0;
+    final harness = await _pumpHome(
+      tester,
+      load: () => calls++ == 0 ? Future.value(_dashboard) : reload.future,
+    );
     await tester.drag(find.byType(SingleChildScrollView), const Offset(0, 400));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // The pull indicator shows the request; the card keeps its times.
     expect(harness.dashboard.loads, 2);
     expect(find.text('07:37'), findsOneWidget);
+    expect(find.bySemanticsLabel('Memuat absensi'), findsNothing);
+
+    reload.complete(_checkedOut);
+    await tester.pumpAndSettle();
+    expect(find.text('16:05'), findsOneWidget);
+  });
+
+  group('Stored snapshot while attendance loads', () {
+    testWidgets('shows it at once, then the live data from the server', (
+      tester,
+    ) async {
+      final live = Completer<AttendanceDashboardModel>();
+      await _pumpHome(
+        tester,
+        load: () => live.future,
+        stored: {_user.id: _dashboard},
+        settle: false,
+      );
+
+      // No spinner: the snapshot stored on the device, at once.
+      expect(find.bySemanticsLabel('Memuat absensi'), findsNothing);
+      expect(find.text('Absensi, 22 Juli 2026'), findsOneWidget);
+      expect(find.text('07:37'), findsOneWidget);
+
+      // The server's answer replaces it as soon as it lands.
+      live.complete(_checkedOut);
+      await tester.pumpAndSettle();
+      expect(find.text('07:37'), findsOneWidget);
+      expect(find.text('16:05'), findsOneWidget);
+    });
+
+    testWidgets('holds its place, blank, while the snapshot is read', (
+      tester,
+    ) async {
+      final read = Completer<void>();
+      await _pumpHome(
+        tester,
+        load: () => Completer<AttendanceDashboardModel>().future,
+        stored: {_user.id: _dashboard},
+        storedRead: read,
+        settle: false,
+      );
+      final card = find.byType(HomeOverviewCard);
+      final height = tester.getSize(card).height;
+
+      // Neither a spinner nor any attendance shown in the meantime: the kept
+      // place is blank and out of reach of taps and screen readers.
+      expect(find.bySemanticsLabel('Memuat absensi'), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('Absensi,')), findsNothing);
+      expect(find.textContaining('Absensi,').hitTestable(), findsNothing);
+      expect(
+        tester
+            .widget<Visibility>(
+              find.ancestor(
+                of: find.textContaining('Absensi,'),
+                matching: find.byType(Visibility),
+              ),
+            )
+            .visible,
+        isFalse,
+      );
+
+      read.complete();
+      await tester.pump();
+      await tester.pump();
+
+      // The snapshot takes exactly the place that was kept for it.
+      expect(find.text('07:37'), findsOneWidget);
+      expect(tester.getSize(card).height, height);
+    });
+
+    testWidgets('a snapshot from an earlier day is never shown as today', (
+      tester,
+    ) async {
+      await _pumpHome(
+        tester,
+        load: () => Completer<AttendanceDashboardModel>().future,
+        stored: {_user.id: _dashboard},
+        currentDate: const AsyncData('2026-07-23'),
+        settle: false,
+      );
+
+      expect(find.text('Absensi, 23 Juli 2026'), findsOneWidget);
+      expect(find.text('--:--'), findsNWidgets(2));
+      expect(find.text('07:37'), findsNothing);
+    });
+
+    testWidgets('waits for the trusted date before showing it', (tester) async {
+      final dates = StreamController<String?>();
+      addTearDown(dates.close);
+      await _pumpHome(
+        tester,
+        load: () => Completer<AttendanceDashboardModel>().future,
+        stored: {_user.id: _dashboard},
+        currentDates: dates.stream,
+        settle: false,
+      );
+
+      // The date is not known yet: the snapshot could be yesterday's.
+      expect(find.bySemanticsLabel('Memuat absensi'), findsOneWidget);
+      expect(find.text('07:37'), findsNothing);
+
+      dates.add('2026-07-23');
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Absensi, 23 Juli 2026'), findsOneWidget);
+      expect(find.text('--:--'), findsNWidgets(2));
+      expect(find.text('07:37'), findsNothing);
+    });
+
+    testWidgets("only the signed-in user's snapshot is ever used", (
+      tester,
+    ) async {
+      await _pumpHome(
+        tester,
+        load: () => Completer<AttendanceDashboardModel>().future,
+        stored: {_user.id + 1: _dashboard},
+        settle: false,
+      );
+
+      expect(find.bySemanticsLabel('Memuat absensi'), findsOneWidget);
+      expect(find.text('07:37'), findsNothing);
+    });
+
+    testWidgets('a synced check-in updates the times without a spinner', (
+      tester,
+    ) async {
+      final reload = Completer<AttendanceDashboardModel>();
+      var calls = 0;
+      final harness = await _pumpHome(
+        tester,
+        load: () => calls++ == 0 ? Future.value(_notCheckedIn) : reload.future,
+      );
+      expect(find.text('--:--'), findsNWidgets(2));
+
+      // What the attendance queue does once a capture has synced.
+      harness.container.invalidate(attendanceDashboardProvider);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.bySemanticsLabel('Memuat absensi'), findsNothing);
+      expect(find.text('--:--'), findsNWidgets(2));
+
+      reload.complete(_dashboard);
+      await tester.pumpAndSettle();
+      expect(find.text('07:37'), findsOneWidget);
+      expect(find.text('--:--'), findsOneWidget);
+    });
   });
 
   for (final viewport in [

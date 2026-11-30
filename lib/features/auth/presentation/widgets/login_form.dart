@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/app_exception.dart';
 import '../../data/models/university_model.dart';
+import '../providers/auth_notifier.dart';
+import '../providers/auth_state.dart';
 import '../providers/login_notifier.dart';
 import '../providers/university_providers.dart';
 import 'login_style.dart';
@@ -50,7 +52,13 @@ class _LoginFormState extends ConsumerState<LoginForm> {
   Widget build(BuildContext context) {
     final universitiesAsync = ref.watch(universitiesProvider);
     final loginState = ref.watch(loginProvider);
-    final isSubmitting = loginState.isLoading;
+    // Signed in, but still on this page: the user's offline data is being
+    // prepared before Home opens (see the router). The form stays busy
+    // through it, so sign-in reads as one step, with no other loading page.
+    final preparing = ref.watch(
+      authProvider.select((state) => state.value is Authenticated),
+    );
+    final isSubmitting = loginState.isLoading || preparing;
 
     // Surface login failures as a SnackBar without rebuilding into an error UI.
     ref.listen<AsyncValue<void>>(loginProvider, (previous, next) {

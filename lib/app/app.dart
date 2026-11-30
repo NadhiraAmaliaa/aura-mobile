@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/messaging/messaging_providers.dart';
 import '../features/notifications/presentation/providers/device_token_registrar.dart';
 import '../features/notifications/presentation/providers/notification_deep_link_handler.dart';
-import 'bootstrap/bootstrap_gate.dart';
 import 'router/app_router.dart';
 import 'session_sync.dart';
 import 'theme/app_theme.dart';
@@ -44,9 +43,6 @@ class AuraApp extends ConsumerWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       routerConfig: router,
-      // Holds the signed-in app behind the offline-bootstrap overlay until its
-      // data is ready, whatever page is showing.
-      builder: (context, child) => BootstrapGate(child: child!),
     );
   }
 }
