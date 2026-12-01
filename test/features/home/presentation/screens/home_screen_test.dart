@@ -620,7 +620,9 @@ void main() {
       expect(find.text('07:37'), findsNothing);
     });
 
-    testWidgets('waits for the trusted date before showing it', (tester) async {
+    testWidgets('waits for the trusted date, holding its place blank', (
+      tester,
+    ) async {
       final dates = StreamController<String?>();
       addTearDown(dates.close);
       await _pumpHome(
@@ -630,9 +632,14 @@ void main() {
         currentDates: dates.stream,
         settle: false,
       );
+      final card = find.byType(HomeOverviewCard);
+      final height = tester.getSize(card).height;
 
-      // The date is not known yet: the snapshot could be yesterday's.
-      expect(find.bySemanticsLabel('Memuat absensi'), findsOneWidget);
+      // The date is not known yet (the snapshot could be yesterday's), which
+      // takes a few milliseconds as Home opens: nothing shown meanwhile, and
+      // no spinner flashing just before the times.
+      expect(find.bySemanticsLabel('Memuat absensi'), findsNothing);
+      expect(find.textContaining('Absensi,').hitTestable(), findsNothing);
       expect(find.text('07:37'), findsNothing);
 
       dates.add('2026-07-23');
@@ -641,6 +648,7 @@ void main() {
       expect(find.text('Absensi, 23 Juli 2026'), findsOneWidget);
       expect(find.text('--:--'), findsNWidgets(2));
       expect(find.text('07:37'), findsNothing);
+      expect(tester.getSize(card).height, height);
     });
 
     testWidgets("only the signed-in user's snapshot is ever used", (

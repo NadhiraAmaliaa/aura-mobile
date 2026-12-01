@@ -61,6 +61,29 @@ final _busyLogin = find.descendant(
   matching: find.byType(CircularProgressIndicator),
 );
 
+/// The copy of the splash a page taking over from it comes in under.
+final _splashCopy = find.descendant(
+  of: find.byType(StartupReveal),
+  matching: find.byType(StartupScaffold),
+);
+
+double _splashCopyOpacity(WidgetTester tester) => tester
+    .widget<FadeTransition>(
+      find
+          .ancestor(of: _splashCopy, matching: find.byType(FadeTransition))
+          .first,
+    )
+    .opacity
+    .value;
+
+/// Opacity of every fade around the [page] on screen.
+List<double> _fadesAbove(WidgetTester tester, Type page) => [
+  for (final fade in tester.widgetList<FadeTransition>(
+    find.ancestor(of: find.byType(page), matching: find.byType(FadeTransition)),
+  ))
+    fade.opacity.value,
+];
+
 /// Home's own dashboard card, kept off the network: the attendance repository
 /// then only sees the bootstrap's requests.
 class _StubDashboard extends AttendanceDashboardNotifier {
@@ -600,38 +623,35 @@ void main() {
   });
 
   group('Startup transitions', () {
-    testWidgets('leaving the splash is a quick cross-fade, without a slide', (
+    testWidgets('the splash dissolves away over Login, without a slide', (
       tester,
     ) async {
       final app = await _pumpApp(tester, auth: FakeAuthRepository());
-      // No stored token: the session resolves and Login starts to come in.
+      // No stored token: the session resolves and Login takes over.
       await tester.pump();
       await tester.pump();
       expect(app.location, RoutePaths.login);
-      await tester.pump(const Duration(milliseconds: 100));
-
-      // Half-way: Login fades in over the splash, in place.
-      expect(find.byType(SplashPage), findsOneWidget);
-      expect(tester.getTopLeft(find.byType(LoginScreen)), Offset.zero);
-      final fades = tester.widgetList<FadeTransition>(
-        find.ancestor(
-          of: find.byType(LoginScreen),
-          matching: find.byType(FadeTransition),
-        ),
-      );
-      expect(
-        fades.any((fade) => fade.opacity.value > 0 && fade.opacity.value < 1),
-        isTrue,
-      );
-
-      // Done after 200ms, where the platform push would still be running.
-      await tester.pump(const Duration(milliseconds: 120));
       await tester.pump();
+
+      // Login is in place at once, whole, under a copy of the splash, so the
+      // switch itself shows nothing.
       expect(find.byType(SplashPage), findsNothing);
+      expect(tester.getTopLeft(find.byType(LoginScreen)), Offset.zero);
+      expect(_fadesAbove(tester, LoginScreen), everyElement(1.0));
+      expect(_splashCopyOpacity(tester), 1);
+
+      // Once Login is on screen, the copy dissolves, in about a third of a
+      // second, and goes.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(_splashCopyOpacity(tester), allOf(greaterThan(0), lessThan(1)));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+      expect(_splashCopy, findsNothing);
       expect(find.byType(LoginScreen), findsOneWidget);
     });
 
-    testWidgets('the splash cross-fades into a complete Home', (tester) async {
+    testWidgets('the splash dissolves into a complete Home', (tester) async {
       final app = await _pumpApp(
         tester,
         auth: FakeAuthRepository(token: 'valid-token'),
@@ -640,11 +660,15 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(app.location, RoutePaths.home);
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
 
-      // Half-way through the fade, Home is already whole: no spinner on its
-      // attendance card (its data is at hand) and nothing in its place.
-      expect(find.byType(SplashPage), findsOneWidget);
+      // Half-way through the dissolve, Home is already whole underneath: no
+      // spinner on its attendance card (its data is at hand) and nothing in
+      // its place.
+      expect(find.byType(SplashPage), findsNothing);
+      expect(_splashCopyOpacity(tester), allOf(greaterThan(0), lessThan(1)));
       expect(tester.getTopLeft(find.byType(HomeScreen)), Offset.zero);
       expect(
         find.descendant(
@@ -655,9 +679,37 @@ void main() {
       );
       expect(find.text('Absensi, 22 Juli 2026'), findsOneWidget);
 
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+      expect(_splashCopy, findsNothing);
+      expect(find.byType(HomeScreen), findsOneWidget);
+    });
+
+    testWidgets('Login hands over to Home with the quick cross-fade', (
+      tester,
+    ) async {
+      final app = await _pumpApp(tester, auth: FakeAuthRepository());
+      await _advance(tester);
+      expect(app.location, RoutePaths.login);
+
+      await _signIn(app, tester, startupUser);
+      await tester.pump();
+      await tester.pump();
+      expect(app.location, RoutePaths.home);
+      await tester.pump(const Duration(milliseconds: 100));
+
+      // Not from the splash: Home fades in over Login, with no splash copy.
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(_splashCopy, findsNothing);
+      expect(
+        _fadesAbove(tester, HomeScreen).any((opacity) => opacity < 1),
+        isTrue,
+      );
+
       await tester.pump(const Duration(milliseconds: 120));
       await tester.pump();
-      expect(find.byType(SplashPage), findsNothing);
+      expect(find.byType(LoginScreen), findsNothing);
+      expect(find.byType(HomeScreen), findsOneWidget);
     });
 
     testWidgets(

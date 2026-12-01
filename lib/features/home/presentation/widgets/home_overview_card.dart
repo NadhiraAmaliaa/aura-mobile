@@ -173,9 +173,12 @@ class _AttendanceSummary extends ConsumerWidget {
       if (snapshot.value case final stored? when dateSettled) {
         return _Summary(data: stored, currentDate: currentDate);
       }
-      // The snapshot is still being read (a few milliseconds as Home opens):
-      // keep its place, blank, rather than flash a spinner just before it.
-      if (snapshot.isLoading) return const _SummaryPlaceholder();
+      // The snapshot is still being read, or is read but the trusted date is
+      // not settled yet (each a few milliseconds as Home opens): keep its
+      // place, blank, rather than flash a spinner just before it.
+      if (snapshot.isLoading || snapshot.value != null) {
+        return const _SummaryPlaceholder();
+      }
     }
 
     return dashboard.when(

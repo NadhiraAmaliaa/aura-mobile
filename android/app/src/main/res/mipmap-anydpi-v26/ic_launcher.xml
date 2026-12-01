@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AURA launcher icon (Android 8+): the AURA logo on the launch screen's pale
+     blue, so the system's app-open animation grows the icon into a launch
+     screen of the same colour and logo. The logo is 58dp wide on the 108dp
+     canvas, inside the 66dp circle every launcher mask keeps. The plain
+     mipmap-*/ic_launcher.png files are the same icon for Android 7. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/splash_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>

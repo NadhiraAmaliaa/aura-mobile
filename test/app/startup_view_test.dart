@@ -228,29 +228,47 @@ void main() {
   group('SplashPage', () {
     // Must stay the first test to show a startup page: only the app run's
     // first one continues the native launch screen.
-    testWidgets('fades the backdrop in once, over the launch screen blue', (
+    testWidgets('on Android the backdrop is in place from the first frame', (
       tester,
     ) async {
       await _pump(tester, const SplashPage(), overrides: _resolving());
 
-      // The first frame is the native launch screen exactly: the plain blue
-      // and the logo, already in place and fully drawn.
-      expect(_backdropOpacity(tester), 0);
-      expect(find.ancestor(of: _logo, matching: _backdropFade), findsNothing);
+      // The launch screen dissolves into it natively (MainActivity): the
+      // logo in place, and the curves already drawn under the launch
+      // screen, rather than fading in behind it unseen.
+      expect(_backdropOpacity(tester), 1);
       _expectCentredLogo(tester, const Size(393, 852));
-
-      // It starts with the next frame and takes under half a second.
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
-      expect(_backdropOpacity(tester), allOf(greaterThan(0), lessThan(1)));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(_backdropOpacity(tester), 1);
-
-      // Any later startup page (e.g. a failure after signing in) has it at
-      // once.
-      await _pump(tester, const SplashPage(), overrides: _resolving());
       expect(_backdropOpacity(tester), 1);
     });
+
+    // The first page to fade it in: Android never does.
+    testWidgets(
+      'elsewhere it fades in once, over the launch screen blue',
+      (tester) async {
+        await _pump(tester, const SplashPage(), overrides: _resolving());
+
+        // The first frame is the native launch screen exactly: the plain blue
+        // and the logo, already in place and fully drawn.
+        expect(_backdropOpacity(tester), 0);
+        expect(find.ancestor(of: _logo, matching: _backdropFade), findsNothing);
+        _expectCentredLogo(tester, const Size(393, 852));
+
+        // It starts with the next frame and takes under half a second.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(_backdropOpacity(tester), allOf(greaterThan(0), lessThan(1)));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(_backdropOpacity(tester), 1);
+
+        // Any later startup page (e.g. a failure after signing in) has it at
+        // once.
+        await _pump(tester, const SplashPage(), overrides: _resolving());
+        expect(_backdropOpacity(tester), 1);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
 
     testWidgets('continues the launch screen: only the centred logo', (
       tester,
@@ -476,6 +494,76 @@ void main() {
           expect(bootstrap.retries, 1, reason: where);
         }
       }
+    });
+  });
+
+  group('StartupReveal', () {
+    final copy = find.descendant(
+      of: find.byType(StartupReveal),
+      matching: find.byType(StartupScaffold),
+    );
+    double copyOpacity(WidgetTester tester) => tester
+        .widget<FadeTransition>(
+          find.ancestor(of: copy, matching: find.byType(FadeTransition)).first,
+        )
+        .opacity
+        .value;
+
+    testWidgets('the page is in place and usable at once, under the copy', (
+      tester,
+    ) async {
+      var taps = 0;
+      await _pump(
+        tester,
+        StartupReveal(
+          child: Center(
+            child: TextButton(
+              onPressed: () => taps++,
+              child: const Text('Halaman'),
+            ),
+          ),
+        ),
+        overrides: const [],
+      );
+
+      // The splash, exactly, with the page already built beneath it.
+      expect(copyOpacity(tester), 1);
+      expect(find.text('Halaman'), findsOneWidget);
+      await tester.tap(find.text('Halaman'), warnIfMissed: false);
+      expect(taps, 1);
+
+      // The dissolve waits out the page's first frames, then takes about a
+      // third of a second.
+      await tester.pump();
+      expect(copyOpacity(tester), 1);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(copyOpacity(tester), allOf(greaterThan(0), lessThan(1)));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+      expect(copy, findsNothing);
+      expect(find.text('Halaman'), findsOneWidget);
+    });
+
+    testWidgets('with animations turned off, the copy simply goes', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await _pump(
+        tester,
+        const StartupReveal(child: Text('Halaman')),
+        overrides: const [],
+      );
+      expect(copy, findsOneWidget);
+
+      await tester.pump();
+      await tester.pump();
+      expect(copy, findsNothing);
+      expect(find.text('Halaman'), findsOneWidget);
     });
   });
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -11,13 +12,22 @@ import '../shared/theme/system_bars.dart';
 // The splash continues the native launch screens (Android `colors.xml`,
 // `launch_background.xml` and the `splash_icon` bitmaps; iOS
 // `LaunchScreen.storyboard` and `LaunchImage`): the same pale blue and the same
-// logo, at the same size, centred on the full screen. Flutter's first frame is
-// therefore identical to the launch screen, and on Android it simply takes the
-// launch screen's place: `MainActivity` removes the Android 12+ splash at once
-// (no system exit animation) and lays the app out edge to edge, under the same
-// clear system bars. The soft curves of the AURA backdrop, which the
-// platforms' launch screens cannot draw (Android 12+ only allows a plain colour
-// and an icon), then fade in once, gently, over it: the only change on screen.
+// logo, at the same size, centred on the full screen, under the same clear
+// system bars. On top of that, Flutter's splash has the soft curves of the AURA
+// backdrop, which the platforms' launch screens cannot draw (Android 12+ only
+// allows a plain colour and an icon).
+//
+// On Android the backdrop is there from Flutter's first frame, and
+// `MainActivity` dissolves the plain launch screen into it natively, exactly
+// while it is on screen: the logo stays put and only the curves appear.
+// (Animated from here instead, that fade ran while Flutter was still hidden
+// under the launch screen and was over before it showed: the curves popped
+// in.) Elsewhere the backdrop fades in here, once, over the launch screen's
+// plain blue.
+//
+// The page that replaces the splash takes over from it the same way: it comes
+// in under a copy of the splash, which dissolves once the page is on screen
+// ([StartupReveal]).
 //
 // Light whatever the device theme, like Login and Home: the logo's navy
 // lettering is not legible on a dark background.
@@ -38,8 +48,13 @@ const _logoAssetHeight = 251;
 const _logoWidth = 160.0;
 const _logoHeight = _logoWidth * _logoAssetHeight / _logoAssetWidth;
 
-/// How long the backdrop takes to appear over the launch screen's plain blue.
+/// How long the backdrop takes to appear over the launch screen's plain blue,
+/// where Flutter animates it (not on Android: see `MainActivity`, whose native
+/// dissolve takes as long).
 const _backdropFade = Duration(milliseconds: 450);
+
+/// How long the splash copy takes to dissolve into the page replacing it.
+const _revealDissolve = Duration(milliseconds: 300);
 
 final _theme = ThemeData(
   useMaterial3: true,
@@ -80,6 +95,92 @@ class StartupLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const Center(child: _Logo());
+}
+
+/// A page taking over from the plain splash: [child] comes in under a copy of
+/// the splash, which dissolves once [child] is on screen.
+///
+/// A page's first frame is its costliest: building and laying it out, and the
+/// first paint of its pictures and text. A cross-fade that starts with that
+/// frame loses its opening to it, which on a phone read as a cut. Here the
+/// page spends its first frames hidden under the copy (identical to the splash
+/// it replaces, so the switch itself shows nothing), and the dissolve starts
+/// only after them, so it plays whole. It holds nothing up: the page is in
+/// place, and responds to touch, from its first frame.
+class StartupReveal extends StatefulWidget {
+  const StartupReveal({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<StartupReveal> createState() => _StartupRevealState();
+}
+
+class _StartupRevealState extends State<StartupReveal>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _dissolve = AnimationController(
+    vsync: this,
+    duration: _revealDissolve,
+  );
+  late final CurvedAnimation _progress = CurvedAnimation(
+    parent: _dissolve,
+    curve: Curves.easeInOut,
+  );
+  late final Animation<double> _copyOpacity = ReverseAnimation(_progress);
+
+  /// Whether the copy is gone.
+  bool _revealed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _dissolve.addStatusListener((status) {
+      if (status.isCompleted && mounted) setState(() => _revealed = true);
+    });
+    unawaited(_dissolveOnceShown());
+  }
+
+  Future<void> _dissolveOnceShown() async {
+    // The page's first frame, then one more: whatever the first one's paint
+    // cost, it is on screen before the dissolve's clock starts.
+    await WidgetsBinding.instance.endOfFrame;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      setState(() => _revealed = true);
+    } else {
+      unawaited(_dissolve.forward());
+    }
+  }
+
+  @override
+  void dispose() {
+    _progress.dispose();
+    _dissolve.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // The page keeps its place in the tree when the copy goes.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        widget.child,
+        if (!_revealed)
+          IgnorePointer(
+            child: ExcludeSemantics(
+              child: FadeTransition(
+                opacity: _copyOpacity,
+                child: const RepaintBoundary(
+                  child: StartupScaffold(child: StartupLogo()),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 /// A startup step that could not finish, as a page: the logo, what went wrong
@@ -258,9 +359,11 @@ class _LogoState extends State<_Logo> {
 /// The AURA backdrop: the pale blue with a light glow behind the logo and
 /// broad, soft curves in three corners (see [_BackdropPainter]).
 ///
-/// The first one of the app run continues the native launch screen, which can
-/// only show the plain blue: it fades in over it, once. Any later startup page
-/// (a failure after signing in, for instance) shows it at once.
+/// On Android it is always shown at once: the native launch screen, which can
+/// only show the plain blue, dissolves into it (see `MainActivity`).
+/// Elsewhere the first one of the app run continues the launch screen by
+/// fading in over it, once, and any later one (a failure after signing in,
+/// for instance) shows at once.
 class _Backdrop extends StatefulWidget {
   const _Backdrop();
 
@@ -270,7 +373,7 @@ class _Backdrop extends StatefulWidget {
 
 class _BackdropState extends State<_Backdrop>
     with SingleTickerProviderStateMixin {
-  /// Whether a backdrop has already been shown in this app run.
+  /// Whether a backdrop has already faded in, in this app run.
   static bool _shown = false;
 
   late final AnimationController _fade;
@@ -279,8 +382,11 @@ class _BackdropState extends State<_Backdrop>
   @override
   void initState() {
     super.initState();
-    final handingOver = !_shown;
-    _shown = true;
+    var handingOver = false;
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      handingOver = !_shown;
+      _shown = true;
+    }
     _fade = AnimationController(
       vsync: this,
       duration: _backdropFade,

@@ -21,6 +21,7 @@ import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/surat/presentation/screens/surat_submit_screen.dart';
 import '../bootstrap/offline_bootstrap_provider.dart';
 import '../splash_page.dart';
+import '../startup_view.dart';
 import 'routes.dart';
 
 part 'app_router.g.dart';
@@ -190,9 +191,12 @@ const _startupFade = Duration(milliseconds: 200);
 
 /// The page of a startup hand-off route (splash, login, Home).
 ///
-/// Its route fades in over the one it replaces instead of the platform push
-/// (a slide on iOS, a 450ms fade-forward on Android), so leaving the splash —
-/// which matches the native launch screen — reads as one continuous screen.
+/// Its route takes over in place instead of with the platform push (a slide
+/// on iOS, a 450ms fade-forward on Android), so leaving the splash — which
+/// matches the native launch screen — reads as one continuous screen: from
+/// the plain splash, the splash dissolves away over it ([StartupReveal]);
+/// otherwise (Login to Home, a failure to Home) it fades in over the page it
+/// replaces.
 /// Everything else is a regular Material page route; in particular a page
 /// later pushed on top (Home → Profile, Attendance, Leave) still moves it out
 /// with the platform transition, exactly as with a [MaterialPage].
@@ -202,21 +206,35 @@ class _StartupPage extends Page<void> {
   final Widget child;
 
   @override
-  Route<void> createRoute(BuildContext context) => _StartupPageRoute(this);
+  Route<void> createRoute(BuildContext context) => _StartupPageRoute(
+    this,
+    overSplash: child is! SplashPage && SplashPage.showsPlainLogo,
+  );
 }
 
 class _StartupPageRoute extends PageRoute<void>
     with MaterialRouteTransitionMixin<void> {
-  _StartupPageRoute(_StartupPage page) : super(settings: page);
+  _StartupPageRoute(_StartupPage page, {required this.overSplash})
+    : super(settings: page);
+
+  /// Whether this page takes over from the plain splash: it is then in place
+  /// at once, under a copy of the splash that dissolves once the page is on
+  /// screen ([StartupReveal]), instead of fading in over it. A fade starting
+  /// with the page's first, costliest frame lost its opening to that frame
+  /// and read as a cut on a phone.
+  final bool overSplash;
 
   @override
-  Widget buildContent(BuildContext context) => (settings as _StartupPage).child;
+  Widget buildContent(BuildContext context) {
+    final child = (settings as _StartupPage).child;
+    return overSplash ? StartupReveal(child: child) : child;
+  }
 
   @override
   bool get maintainState => true;
 
   @override
-  Duration get transitionDuration => _startupFade;
+  Duration get transitionDuration => overSplash ? Duration.zero : _startupFade;
 
   @override
   Duration get reverseTransitionDuration => _startupFade;

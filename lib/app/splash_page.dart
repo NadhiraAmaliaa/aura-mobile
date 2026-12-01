@@ -31,6 +31,11 @@ import 'startup_view.dart';
 class SplashPage extends ConsumerStatefulWidget {
   const SplashPage({super.key});
 
+  /// Whether the plain splash (the logo alone, not a failure) is on screen:
+  /// the startup page replacing it then takes over by dissolving a copy of it
+  /// ([StartupReveal]) rather than by a cross-fade.
+  static bool get showsPlainLogo => _SplashPageState._plainLogoOnScreen;
+
   @override
   ConsumerState<SplashPage> createState() => _SplashPageState();
 }
@@ -39,8 +44,17 @@ class SplashPage extends ConsumerStatefulWidget {
 enum _Step { session, preparation }
 
 class _SplashPageState extends ConsumerState<SplashPage> {
+  /// See [SplashPage.showsPlainLogo].
+  static bool _plainLogoOnScreen = false;
+
   /// The step whose retry the user asked for last.
   _Step? _retried;
+
+  @override
+  void dispose() {
+    _plainLogoOnScreen = false;
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -82,6 +96,7 @@ class _SplashPageState extends ConsumerState<SplashPage> {
       default:
         content = const StartupLogo();
     }
+    _plainLogoOnScreen = content is StartupLogo;
 
     return StartupScaffold(child: content);
   }
