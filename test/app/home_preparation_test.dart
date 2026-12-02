@@ -8,8 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Home's bundled pictures: the building, the clouds (one decode for both),
-/// the logo and the three menu pictures.
-const _homePictures = 6;
+/// the logo, the plantation and the three menu pictures.
+const _homePictures = 7;
 
 class _Auth extends AuthNotifier {
   _Auth(this.session);

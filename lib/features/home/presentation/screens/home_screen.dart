@@ -9,6 +9,7 @@ import '../../../../shared/theme/system_bars.dart';
 import '../../../attendance/presentation/providers/attendance_dashboard_notifier.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../../auth/presentation/providers/auth_state.dart';
+import '../widgets/home_artwork.dart';
 import '../widgets/home_header.dart';
 import '../widgets/home_layout.dart';
 import '../widgets/home_menu_grid.dart';
@@ -28,6 +29,8 @@ class HomeScreen extends ConsumerWidget {
     scaffoldBackgroundColor: const Color(0xFFF5F8F8),
   );
 
+  static const _sky = Color(0xFFE5EFFB);
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(
@@ -42,6 +45,41 @@ class HomeScreen extends ConsumerWidget {
     final avatarUrl = ref.watch(appEnvProvider).resolveAssetUrl(user.avatarUrl);
     final intern = user.intern;
     final gutter = HomeLayout.gutter(MediaQuery.sizeOf(context).width);
+    final content = Padding(
+      padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 24),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: HomeLayout.maxContentWidth,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              HomeHeader(
+                name: user.name,
+                gutter: gutter,
+                onLogout: () => ref.read(authProvider.notifier).logout(),
+              ),
+              HomeOverviewCard(
+                name: user.name,
+                avatarUrl: avatarUrl,
+                nim: intern?.nim,
+                division: intern?.division,
+                program: intern?.program ?? intern?.university,
+              ),
+              const SizedBox(height: 20),
+              HomeMenuGrid(
+                onProfile: () => context.push(RoutePaths.profile),
+                onAttendance: () => context.push(RoutePaths.attendance),
+                onLeave: () => context.push(RoutePaths.leave),
+              ),
+              const SizedBox(height: 16),
+              const HomeMotivationBanner(),
+            ],
+          ),
+        ),
+      ),
+    );
 
     return Theme(
       data: _theme,
@@ -50,14 +88,21 @@ class HomeScreen extends ConsumerWidget {
         child: Scaffold(
           body: DecoratedBox(
             decoration: const BoxDecoration(
+              // Sky blue at the top, pale through the middle, and the same
+              // blue again behind the plantation, where its misty mountains
+              // melt into it.
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Color(0xFFE5EFFB), Color(0xFFF5F8F8)],
-                stops: [0, 0.7],
+                colors: [_sky, Color(0xFFF5F8F8), _sky],
+                stops: [0, 0.7, 1],
               ),
             ),
             child: SafeArea(
+              // The plantation runs on under the navigation bar to the
+              // screen's bottom edge. It is taller than the bar, so the
+              // content above it always clears the bar.
+              bottom: false,
               child: RefreshIndicator(
                 // In place: the card keeps its times on screen while the pull
                 // indicator shows the request, and swaps them only for new
@@ -65,39 +110,28 @@ class HomeScreen extends ConsumerWidget {
                 onRefresh: () => ref
                     .read(attendanceDashboardProvider.notifier)
                     .silentRefresh(),
-                child: SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 24),
-                  child: Center(
+                child: LayoutBuilder(
+                  builder: (context, viewport) => SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: HomeLayout.maxContentWidth,
+                      // At least a screen tall: the plantation sits on the
+                      // bottom edge when everything fits, and below the
+                      // content, never over it, when the page scrolls.
+                      constraints: BoxConstraints(
+                        minHeight: viewport.maxHeight,
                       ),
                       child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          HomeHeader(
-                            name: user.name,
-                            gutter: gutter,
-                            onLogout: () =>
-                                ref.read(authProvider.notifier).logout(),
+                          // Laid out exactly as inside the full safe area:
+                          // it takes no measure from the navigation bar.
+                          MediaQuery.removePadding(
+                            context: context,
+                            removeBottom: true,
+                            child: content,
                           ),
-                          HomeOverviewCard(
-                            name: user.name,
-                            avatarUrl: avatarUrl,
-                            nim: intern?.nim,
-                            division: intern?.division,
-                            program: intern?.program ?? intern?.university,
-                          ),
-                          const SizedBox(height: 20),
-                          HomeMenuGrid(
-                            onProfile: () => context.push(RoutePaths.profile),
-                            onAttendance: () =>
-                                context.push(RoutePaths.attendance),
-                            onLeave: () => context.push(RoutePaths.leave),
-                          ),
-                          const SizedBox(height: 16),
-                          const HomeMotivationBanner(),
+                          const _Plantation(),
                         ],
                       ),
                     ),
@@ -106,6 +140,28 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The plantation landscape along the bottom of Home: decoration only, the
+/// full width of the screen at the artwork's own proportions.
+class _Plantation extends StatelessWidget {
+  const _Plantation();
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: AspectRatio(
+        aspectRatio: HomeArtwork.plantationPixels.aspectRatio,
+        child: Image(
+          image: HomeArtwork.of(context).plantation,
+          fit: BoxFit.cover,
+          excludeFromSemantics: true,
+          filterQuality: FilterQuality.medium,
+          frameBuilder: HomeArtwork.fadeInLate,
         ),
       ),
     );

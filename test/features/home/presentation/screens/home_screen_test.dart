@@ -15,6 +15,7 @@ import 'package:aura_mobile/features/auth/presentation/providers/auth_state.dart
 import 'package:aura_mobile/features/home/presentation/screens/home_screen.dart';
 import 'package:aura_mobile/features/home/presentation/widgets/home_artwork.dart';
 import 'package:aura_mobile/features/home/presentation/widgets/home_header.dart';
+import 'package:aura_mobile/features/home/presentation/widgets/home_motivation_banner.dart';
 import 'package:aura_mobile/features/home/presentation/widgets/home_overview_card.dart';
 import 'package:aura_mobile/shared/theme/system_bars.dart';
 import 'package:flutter/material.dart';
@@ -850,9 +851,95 @@ void main() {
           await tester.ensureVisible(find.text('Tetap semangat!'));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
+
+          // At the end of the page the plantation spans the screen at its
+          // own proportions, on the bottom edge, below the banner and never
+          // over it.
+          final page = _scrollToEnd(tester);
+          await tester.pumpAndSettle();
+          final plantation = tester.getRect(_plantation);
+          expect(plantation.width, viewport.width);
+          expect(
+            plantation.height,
+            closeTo(
+              viewport.width / HomeArtwork.plantationPixels.aspectRatio,
+              0.5,
+            ),
+          );
+          expect(plantation.bottom, closeTo(viewport.height, 0.5));
+          final contentEnd =
+              tester.getRect(find.byType(HomeMotivationBanner)).bottom + 24;
+          expect(plantation.top, greaterThanOrEqualTo(contentEnd - 0.01));
+          // When the page scrolls, it follows the content directly: it never
+          // adds more scrolling than its own height.
+          if (page.maxScrollExtent > 0) {
+            expect(plantation.top, closeTo(contentEnd, 0.01));
+          }
+          // Tall screens fit it all without scrolling.
+          if (scale == 1 && viewport.height >= 932) {
+            expect(page.maxScrollExtent, 0);
+          }
+          await _capturePreview(
+            tester,
+            'home_${viewport.width.toInt()}x${viewport.height.toInt()}'
+            '@${scale}_end',
+          );
         },
       );
     }
+  }
+
+  testWidgets('the plantation is decoration only', (tester) async {
+    final harness = await _pumpHome(tester);
+    expect(_plantation, findsOneWidget);
+    expect(tester.widget<Image>(_plantation).excludeFromSemantics, isTrue);
+    final ignore = find.ancestor(
+      of: _plantation,
+      matching: find.byType(IgnorePointer),
+    );
+    expect(tester.widget<IgnorePointer>(ignore.first).ignoring, isTrue);
+
+    // Pulling down on it still refreshes, like anywhere else on the page.
+    await tester.drag(_plantation, const Offset(0, 400), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(harness.dashboard.loads, 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final device in [
+    // Three-button navigation on a short phone.
+    (name: 'buttons', width: 360.0, height: 640.0, top: 24.0, bottom: 48.0),
+    // Gesture navigation, the size of a POCO F4 GT.
+    (name: 'gestures', width: 393.0, height: 873.0, top: 33.0, bottom: 24.0),
+  ]) {
+    testWidgets(
+      'the plantation runs under the navigation bar, the content clears it '
+      '(${device.name})',
+      (tester) async {
+        const pixelRatio = bool.fromEnvironment('HOME_PREVIEW') ? 2.0 : 1.0;
+        tester.view.padding = FakeViewPadding(
+          top: device.top * pixelRatio,
+          bottom: device.bottom * pixelRatio,
+        );
+        addTearDown(tester.view.resetPadding);
+        await _pumpHome(tester, width: device.width, height: device.height);
+        await _capturePreview(tester, 'home_insets_${device.name}');
+
+        expect(
+          tester.getRect(find.byTooltip('Keluar')).top,
+          greaterThanOrEqualTo(device.top),
+        );
+        _scrollToEnd(tester);
+        await tester.pumpAndSettle();
+        final plantation = tester.getRect(_plantation);
+        expect(plantation.bottom, closeTo(device.height, 0.5));
+        expect(
+          tester.getRect(find.byType(HomeMotivationBanner)).bottom,
+          lessThanOrEqualTo(device.height - device.bottom),
+        );
+        await _capturePreview(tester, 'home_insets_${device.name}_end');
+      },
+    );
   }
 
   testWidgets(
@@ -1011,11 +1098,11 @@ void main() {
     ) async {
       await _pumpHome(
         tester,
-        user: _user.copyWith(name: 'Muhammad Al Fatih Ramadhan'),
+        user: _user.copyWith(name: 'Dr. Muhammad Al Fatih Ramadhan'),
       );
       expect(find.text('Selamat datang,'), findsOneWidget);
       expect(find.text('Al Fatih'), findsOneWidget);
-      expect(find.text('Muhammad Al Fatih Ramadhan'), findsOneWidget);
+      expect(find.text('Dr. Muhammad Al Fatih Ramadhan'), findsOneWidget);
     });
 
     testWidgets('without a usable name it greets neutrally', (tester) async {
@@ -1111,9 +1198,9 @@ void main() {
         );
 
         final pictures = tester.widgetList<RawImage>(_pictures).toList();
-        // The building twice (tinted, and its sign), two clouds, the logo
-        // and three menu pictures.
-        expect(pictures, hasLength(8));
+        // The building twice (tinted, and its sign), two clouds, the logo,
+        // three menu pictures and the plantation.
+        expect(pictures, hasLength(9));
         for (final picture in pictures) {
           expect(picture.image, isNotNull);
         }
@@ -1126,7 +1213,7 @@ void main() {
       tester,
     ) async {
       await _pumpHome(tester, settle: false);
-      expect(_fades, findsNWidgets(8));
+      expect(_fades, findsNWidgets(9));
       for (final fade in tester.widgetList<AnimatedOpacity>(_fades)) {
         expect(fade.opacity, 0);
       }
@@ -1144,6 +1231,18 @@ void main() {
       }
     });
   });
+}
+
+/// The plantation along the bottom of Home.
+final _plantation = _asset('assets/images/home/plantation.png');
+
+/// Scrolls Home to the end of its page, returning the page's position.
+ScrollPosition _scrollToEnd(WidgetTester tester) {
+  final position = tester
+      .state<ScrollableState>(find.byType(Scrollable).first)
+      .position;
+  position.jumpTo(position.maxScrollExtent);
+  return position;
 }
 
 /// Home's bundled pictures, as painted.

@@ -65,12 +65,73 @@ void main() {
       expect(greetingName('Al Ghifari Putra'), 'Al Ghifari');
     });
 
-    test('titles are not recognised: kept deliberately simple', () {
-      expect(greetingName('Dr. Reno Kurniawan'), 'Dr');
+    group('leading titles', () {
+      for (final (fullName, greeting) in const [
+        ('Dr. Reni', 'Reni'),
+        ('Ir. Budi Santoso', 'Budi'),
+        ('Hj. Siti Aminah', 'Siti'),
+        ('H. Ahmad Fauzan', 'Ahmad'),
+        ('Prof. Andi Wijaya', 'Andi'),
+        ('Dr. Muhammad Ridwan', 'Ridwan'),
+        ('Dr. Muhammad Al Fatih', 'Al Fatih'),
+        ('Reno Kurniawan', 'Reno'),
+      ]) {
+        test('$fullName → $greeting', () {
+          expect(greetingName(fullName), greeting);
+        });
+      }
+
+      test('several titles, initials and Muhammad, in any order', () {
+        expect(greetingName('Prof. Dr. Ir. H. Andi Wijaya'), 'Andi');
+        expect(greetingName('Hj. Dra. Siti Aminah'), 'Siti');
+        expect(greetingName('KH. Ahmad Dahlan'), 'Ahmad');
+        expect(greetingName('drg. Ayu Lestari'), 'Ayu');
+        expect(greetingName('Drs. M. Rizki Pratama'), 'Rizki');
+        expect(greetingName('H. Muhammad Al-Fatih'), 'Al-Fatih');
+        expect(greetingName('Dr. Muhammad El Ghifari'), 'El Ghifari');
+      });
+
+      test('in any case, with or without a space after the dot', () {
+        expect(greetingName('dr. Reni'), 'Reni');
+        expect(greetingName('DR. RENI ASTUTI'), 'Reni');
+        expect(greetingName('Dr Reni'), 'Reni');
+        expect(greetingName('Dr.Reni'), 'Reni');
+        expect(greetingName('M.Rizki Pratama'), 'Rizki');
+      });
+
+      test('only leading ones: a title after the name is left alone', () {
+        expect(greetingName('Reni Astuti, Dr.'), 'Reni');
+        expect(greetingName('Budi Santoso Ir'), 'Budi');
+      });
+
+      test('ordinary names that start like a title are names', () {
+        expect(greetingName('Irma Sari'), 'Irma');
+        expect(greetingName('Irawan Saputra'), 'Irawan');
+        expect(greetingName('Drajat Santoso'), 'Drajat');
+        expect(greetingName('Hjalmar Putra'), 'Hjalmar');
+        expect(greetingName('Profita Ayu'), 'Profita');
+      });
+
+      test('Muhammad after a title is still a name', () {
+        expect(greetingName('Dr. Muhammad'), 'Muhammad');
+        expect(greetingName('Dr. Muhammad A.'), 'Muhammad');
+      });
     });
 
     test('no usable name gives none', () {
-      for (final fullName in ['', '   ', '-', '. , ;']) {
+      for (final fullName in [
+        '',
+        '   ',
+        '-',
+        '. , ;',
+        // Titles and initials alone.
+        'Dr.',
+        'Prof. Dr.',
+        'Hj.',
+        'Prof. Dr. Ir. H.',
+        'M.',
+        'Dr. A.',
+      ]) {
         expect(greetingName(fullName), isNull, reason: '"$fullName"');
       }
     });

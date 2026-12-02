@@ -29,6 +29,7 @@ final class HomeArtwork {
   static const _building = 'assets/images/home/ptpn_building.png';
   static const _cloud = 'assets/images/home/cloud.png';
   static const _logo = 'assets/branding/aura_logo.png';
+  static const _plantation = 'assets/images/home/plantation.png';
 
   static const menuProfile = 'assets/images/home/menu_profile.png';
   static const menuAttendance = 'assets/images/home/menu_attendance.png';
@@ -43,6 +44,12 @@ final class HomeArtwork {
   static const cloudPixels = Size(640, 320);
   static const logoPixels = Size(480, 251);
   static const _menuPixelWidth = 600;
+
+  /// The plantation is the visible part of a 2172×724 original (its
+  /// transparent sky and rounded bottom corners cropped off, so it is opaque
+  /// out to both sides and the bottom), scaled down to a width no phone draws
+  /// it wider than.
+  static const plantationPixels = Size(1800, 304);
 
   /// Width of the menu picture in the single-column layout.
   static const menuTileWidth = 76.0;
@@ -79,6 +86,10 @@ final class HomeArtwork {
     logoPixels.width,
   );
 
+  /// The plantation along the bottom of Home, the full width of the screen.
+  ImageProvider get plantation =>
+      _decoded(_plantation, _screenWidth, plantationPixels.width);
+
   /// The menu picture [asset], at the size of the three-across cards (each
   /// under a third of the content column) or of the single-column tiles,
   /// whichever is wider, so either layout shares the one decode.
@@ -107,6 +118,7 @@ final class HomeArtwork {
     building,
     cloud,
     logo,
+    plantation,
     for (final asset in [menuProfile, menuAttendance, menuLeave]) menu(asset),
   ];
 
