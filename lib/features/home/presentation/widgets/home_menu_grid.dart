@@ -28,13 +28,9 @@ class HomeMenuGrid extends StatelessWidget {
 
   static const _gap = 8.0;
 
-  /// Narrowest card (at 1.0 text scale) whose title still fits on one line
-  /// three-across; below it the menu becomes a single column of horizontal
-  /// tiles.
-  static const _minCardWidth = 94.0;
-
   @override
   Widget build(BuildContext context) {
+    final compact = HomeLayout.compact(context);
     final List<_MenuItem> items = [
       (
         title: 'Profil',
@@ -62,27 +58,36 @@ class HomeMenuGrid extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Row(
+        Row(
           children: [
-            Icon(Icons.eco_rounded, size: 21, color: Color(0xFF5791A8)),
-            SizedBox(width: 7),
+            Icon(
+              Icons.eco_rounded,
+              size: compact ? 20 : 21,
+              color: const Color(0xFF5791A8),
+            ),
+            const SizedBox(width: 7),
             Expanded(
               child: Text(
                 'Menu Utama',
                 style: TextStyle(
-                  color: Color(0xFF123F69),
+                  color: const Color(0xFF123F69),
                   fontWeight: FontWeight.w700,
-                  fontSize: 17,
+                  fontSize: compact ? 16 : 17,
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: compact ? 10 : 12),
         LayoutBuilder(
           builder: (context, constraints) {
             final cardWidth = (constraints.maxWidth - _gap * 2) / 3;
-            if (cardWidth < _minCardWidth * HomeLayout.textFactor(context)) {
+            // Narrowest card (at 1.0 text scale) whose title still fits on
+            // one line three-across: 94dp for the normal 17sp titles, 84dp
+            // for the compact 15sp ones. Below it the menu becomes a single
+            // column of horizontal tiles.
+            final minCardWidth = compact ? 84 : 94;
+            if (cardWidth < minCardWidth * HomeLayout.textFactor(context)) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -100,7 +105,9 @@ class HomeMenuGrid extends StatelessWidget {
               children: [
                 for (final (index, item) in items.indexed) ...[
                   if (index > 0) const SizedBox(width: _gap),
-                  Expanded(child: _MenuCard(item: item)),
+                  Expanded(
+                    child: _MenuCard(item: item, compact: compact),
+                  ),
                 ],
               ],
             );
@@ -111,36 +118,42 @@ class HomeMenuGrid extends StatelessWidget {
   }
 }
 
-/// Three-across card: illustration on top, its title centred below.
+/// Three-across card: illustration on top, its title centred below. On
+/// compact Home ([HomeLayout.compact]) it is a step smaller, with a taller
+/// picture box, so the narrower card stays about square.
 class _MenuCard extends StatelessWidget {
-  const _MenuCard({required this.item});
+  const _MenuCard({required this.item, required this.compact});
 
   final _MenuItem item;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     return _MenuSurface(
       item: item,
+      radius: compact ? 20 : 22,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // The illustrations carry wide transparent margins; a 3:2 cover box
+          // The illustrations carry wide transparent margins; a cover box
           // trims only that empty space so the artwork itself reads larger.
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
             child: AspectRatio(
-              aspectRatio: 1.5,
+              aspectRatio: compact ? 1.3 : 1.5,
               child: _MenuImage(asset: item.asset),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(6, 6, 6, 12),
+            padding: compact
+                ? const EdgeInsets.fromLTRB(4, 4, 4, 10)
+                : const EdgeInsets.fromLTRB(6, 6, 6, 12),
             child: Text(
               item.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: _titleStyle(item),
+              style: _titleStyle(item, size: compact ? 15 : 17),
             ),
           ),
         ],
@@ -150,10 +163,12 @@ class _MenuCard extends StatelessWidget {
 }
 
 /// A menu entry's title, in its accent colour.
-TextStyle _titleStyle(_MenuItem item) =>
-    TextStyle(color: item.color, fontSize: 17, fontWeight: FontWeight.w700);
+TextStyle _titleStyle(_MenuItem item, {double size = 17}) =>
+    TextStyle(color: item.color, fontSize: size, fontWeight: FontWeight.w700);
 
-/// Single-column tile for narrow screens or large text.
+/// Single-column tile, for when three cards no longer fit across (large
+/// text): picture, title and a chevron, so the row reads as one action rather
+/// than a long, empty card.
 class _MenuTile extends StatelessWidget {
   const _MenuTile({required this.item});
 
@@ -165,19 +180,34 @@ class _MenuTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return _MenuSurface(
       item: item,
+      radius: 18,
       child: Padding(
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
         child: Row(
           children: [
             SizedBox(
               width: _imageWidth,
               child: AspectRatio(
-                aspectRatio: 1.2,
+                aspectRatio: 1.35,
                 child: _MenuImage(asset: item.asset),
               ),
             ),
             const SizedBox(width: 12),
             Expanded(child: Text(item.title, style: _titleStyle(item))),
+            const SizedBox(width: 8),
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: item.color.withValues(alpha: 0.1),
+              ),
+              child: Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: item.color,
+              ),
+            ),
           ],
         ),
       ),
@@ -187,14 +217,19 @@ class _MenuTile extends StatelessWidget {
 
 /// Tinted, tappable card surface shared by the card and tile layouts.
 class _MenuSurface extends StatelessWidget {
-  const _MenuSurface({required this.item, required this.child});
+  const _MenuSurface({
+    required this.item,
+    required this.child,
+    required this.radius,
+  });
 
   final _MenuItem item;
   final Widget child;
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(22);
+    final shape = BorderRadius.circular(radius);
     return Semantics(
       button: true,
       onTap: item.onTap,
@@ -202,7 +237,7 @@ class _MenuSurface extends StatelessWidget {
       excludeSemantics: true,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          borderRadius: radius,
+          borderRadius: shape,
           boxShadow: const [
             BoxShadow(
               color: Color(0x100E3555),
@@ -213,12 +248,12 @@ class _MenuSurface extends StatelessWidget {
         ),
         child: Material(
           color: Colors.white,
-          borderRadius: radius,
+          borderRadius: shape,
           clipBehavior: Clip.antiAlias,
           child: Ink(
             decoration: BoxDecoration(
               border: Border.all(color: Colors.white, width: _borderWidth),
-              borderRadius: radius,
+              borderRadius: shape,
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
@@ -230,7 +265,7 @@ class _MenuSurface extends StatelessWidget {
             child: InkWell(
               onTap: item.onTap,
               customBorder: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(22 - _borderWidth),
+                borderRadius: BorderRadius.circular(radius - _borderWidth),
               ),
               splashColor: item.color.withValues(alpha: 0.12),
               highlightColor: item.color.withValues(alpha: 0.08),

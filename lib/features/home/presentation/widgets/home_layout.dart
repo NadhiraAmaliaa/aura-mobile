@@ -16,6 +16,13 @@ abstract final class HomeLayout {
   static double contentWidth(double screenWidth) =>
       math.min(screenWidth - 2 * gutter(screenWidth), maxContentWidth);
 
+  /// Whether Home uses its compact composition: on narrow phones, where the
+  /// content column is under 320dp (screens under ~356dp), the card and the
+  /// menu shrink a step so the avatar stays beside the details, the times
+  /// side by side and the menu three across. Wider screens are unchanged.
+  static bool compact(BuildContext context) =>
+      contentWidth(MediaQuery.sizeOf(context).width) < 320;
+
   /// Effective text scale for body-sized text. Measured at 14sp because
   /// Android's non-linear font scaling enlarges small text more than large.
   static double textFactor(BuildContext context) =>

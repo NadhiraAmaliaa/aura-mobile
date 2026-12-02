@@ -52,7 +52,7 @@ final class HomeArtwork {
   static const plantationPixels = Size(1800, 304);
 
   /// Width of the menu picture in the single-column layout.
-  static const menuTileWidth = 76.0;
+  static const menuTileWidth = 64.0;
 
   /// Diameter of the profile photo on the overview card.
   static const avatarSize = 72.0;

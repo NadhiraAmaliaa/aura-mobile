@@ -697,6 +697,7 @@ void main() {
 
   for (final viewport in [
     (width: 320.0, height: 568.0),
+    (width: 320.0, height: 640.0),
     (width: 360.0, height: 640.0),
     (width: 393.0, height: 852.0),
     (width: 430.0, height: 932.0),
@@ -973,14 +974,175 @@ void main() {
     });
   }
 
-  testWidgets('narrow width stacks the menu as single-column tiles', (
-    tester,
-  ) async {
-    await _pumpHome(tester, width: 320);
-    final profile = _menuRect(tester, 'Profil');
-    final attendance = _menuRect(tester, 'Absensi');
-    expect(attendance.left, profile.left);
-    expect(attendance.top, greaterThan(profile.bottom));
+  group('compact composition on narrow phones', () {
+    const longUser = UserModel(
+      id: 7,
+      name: 'Nadhira Amalia Putri dengan Nama yang Panjang',
+      role: 'intern',
+      intern: InternModel(
+        id: 2,
+        nim: '8005312',
+        status: 'active',
+        division: 'Bagian Optimalisasi dan Pengembangan Operasional Regional',
+        program: 'Program Magang',
+      ),
+    );
+
+    for (final screen in [
+      (width: 320.0, height: 568.0, compact: true),
+      (width: 320.0, height: 640.0, compact: true),
+      (width: 360.0, height: 640.0, compact: false),
+      (width: 393.0, height: 852.0, compact: false),
+    ]) {
+      for (final (label, user) in [('normal', _user), ('long', longUser)]) {
+        testWidgets(
+          '${screen.width.toInt()}x${screen.height.toInt()} $label: avatar '
+          'beside the details, times side by side, three cards across',
+          (tester) async {
+            await _pumpHome(
+              tester,
+              width: screen.width,
+              height: screen.height,
+              user: user,
+            );
+            final card = find.byType(HomeOverviewCard);
+
+            // The avatar: a step smaller only on compact Home.
+            final avatar = tester.getRect(
+              find
+                  .ancestor(
+                    of: find.descendant(
+                      of: card,
+                      matching: find.byIcon(Icons.person),
+                    ),
+                    matching: find.byType(Container),
+                  )
+                  .first,
+            );
+            expect(avatar.width, screen.compact ? 56 : 72);
+            final name = tester.getRect(find.text(user.name));
+            expect(name.left, greaterThan(avatar.right));
+            expect(name.top, lessThan(avatar.bottom));
+
+            final checkIn = tester.getRect(find.text('Check In'));
+            final checkOut = tester.getRect(find.text('Check Out'));
+            // One row: they overlap vertically (the test font may wrap a
+            // label, so their tops need not match).
+            expect(checkOut.top, lessThan(checkIn.bottom));
+            expect(checkOut.bottom, greaterThan(checkIn.top));
+            expect(checkOut.left, greaterThan(checkIn.right));
+
+            final menu = [
+              for (final title in ['Profil', 'Absensi', 'Izin'])
+                _menuRect(tester, title),
+            ];
+            for (final rect in menu) {
+              expect(rect.top, menu.first.top);
+              expect(rect.height, menu.first.height);
+            }
+            expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+
+            // The menu titles are never cut short (only measurable with real
+            // glyph widths).
+            if (Platform.environment['HOME_PREVIEW_FONT'] != null) {
+              for (final text in ['Profil', 'Absensi', 'Izin']) {
+                expect(
+                  tester
+                      .renderObject<RenderParagraph>(find.text(text))
+                      .didExceedMaxLines,
+                  isFalse,
+                  reason: text,
+                );
+              }
+            }
+            expect(tester.takeException(), isNull);
+
+            final preview =
+                'home_${screen.width.toInt()}x${screen.height.toInt()}'
+                '_$label';
+            await _capturePreview(tester, preview);
+            _scrollToEnd(tester);
+            await tester.pumpAndSettle();
+            await _capturePreview(tester, '${preview}_end');
+          },
+        );
+      }
+    }
+
+    for (final (width, scale) in [(320.0, 1.3), (393.0, 2.0)]) {
+      testWidgets(
+        'large text at ${width}dp falls back to one column of tiles',
+        (tester) async {
+          await _pumpHome(tester, width: width, textScale: scale);
+          final profile = _menuRect(tester, 'Profil');
+          final attendance = _menuRect(tester, 'Absensi');
+          expect(attendance.left, profile.left);
+          expect(attendance.width, profile.width);
+          expect(attendance.top, greaterThan(profile.bottom));
+          // Each tile ends in a chevron, so it reads as one action.
+          expect(find.byIcon(Icons.chevron_right_rounded), findsNWidgets(3));
+          await tester.ensureVisible(find.text('Izin'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Izin'));
+          await tester.pumpAndSettle();
+          expect(find.text('Destination ${RoutePaths.leave}'), findsOneWidget);
+        },
+      );
+    }
+
+    for (final screen in [
+      (width: 320.0, scale: 1.0),
+      (width: 320.0, scale: 2.0),
+      (width: 360.0, scale: 1.0),
+      (width: 393.0, scale: 1.0),
+      (width: 393.0, scale: 2.0),
+    ]) {
+      testWidgets(
+        'a long name and division keep to two lines each, ending in an '
+        'ellipsis (${screen.width.toInt()}dp, text scale ${screen.scale})',
+        (tester) async {
+          await _pumpHome(
+            tester,
+            width: screen.width,
+            textScale: screen.scale,
+            user: longUser,
+          );
+          final card = find.byType(HomeOverviewCard);
+          final texts = [
+            longUser.name,
+            'NIM: ${longUser.intern!.nim}',
+            longUser.intern!.division!,
+            longUser.intern!.program!,
+          ];
+          for (final text in texts) {
+            final finder = find.descendant(of: card, matching: find.text(text));
+            final paragraph = tester.widget<Text>(finder);
+            expect(paragraph.maxLines, 2, reason: text);
+            expect(paragraph.overflow, TextOverflow.ellipsis, reason: text);
+            // Whatever the font, no more than two lines are laid out.
+            final render = tester.renderObject<RenderParagraph>(finder);
+            final lineHeight =
+                render.text.style!.fontSize! *
+                (render.text.style!.height ?? 1.3);
+            expect(
+              render.size.height,
+              lessThanOrEqualTo(2 * lineHeight * screen.scale + 1),
+              reason: text,
+            );
+          }
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
+    testWidgets('compact menu cards still navigate', (tester) async {
+      await _pumpHome(tester, width: 320, height: 568);
+      await tester.ensureVisible(find.text('Absensi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Absensi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Destination ${RoutePaths.attendance}'), findsOneWidget);
+    });
   });
 
   testWidgets('menu cards show their picture and title only', (tester) async {

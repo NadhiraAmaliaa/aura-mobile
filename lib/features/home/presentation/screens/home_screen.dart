@@ -45,6 +45,7 @@ class HomeScreen extends ConsumerWidget {
     final avatarUrl = ref.watch(appEnvProvider).resolveAssetUrl(user.avatarUrl);
     final intern = user.intern;
     final gutter = HomeLayout.gutter(MediaQuery.sizeOf(context).width);
+    final compact = HomeLayout.compact(context);
     final content = Padding(
       padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 24),
       child: Center(
@@ -67,13 +68,13 @@ class HomeScreen extends ConsumerWidget {
                 division: intern?.division,
                 program: intern?.program ?? intern?.university,
               ),
-              const SizedBox(height: 20),
+              SizedBox(height: compact ? 16 : 20),
               HomeMenuGrid(
                 onProfile: () => context.push(RoutePaths.profile),
                 onAttendance: () => context.push(RoutePaths.attendance),
                 onLeave: () => context.push(RoutePaths.leave),
               ),
-              const SizedBox(height: 16),
+              SizedBox(height: compact ? 14 : 16),
               const HomeMotivationBanner(),
             ],
           ),
