@@ -284,7 +284,9 @@ void main() {
     'shows real identity, dated attendance and times without unsupported UI',
     (tester) async {
       final harness = await _pumpHome(tester);
-      expect(find.text('Nadhira Amalia'), findsNWidgets(2));
+      // Greeted by first name; the card keeps the full one.
+      expect(find.text('Nadhira'), findsOneWidget);
+      expect(find.text('Nadhira Amalia'), findsOneWidget);
       expect(find.text('NIM: 8005312'), findsOneWidget);
       expect(find.text('Bagian Operasional'), findsOneWidget);
       expect(find.text('Absensi, 22 Juli 2026'), findsOneWidget);
@@ -498,7 +500,9 @@ void main() {
     final harness = await _pumpHome(tester);
     harness.auth.updateUser(_user.copyWith(name: 'Nama Diperbarui'));
     await tester.pumpAndSettle();
-    expect(find.text('Nama Diperbarui'), findsNWidgets(2));
+    expect(find.text('Nama'), findsOneWidget);
+    expect(find.text('Nama Diperbarui'), findsOneWidget);
+    expect(find.text('Nadhira'), findsNothing);
     expect(find.text('Nadhira Amalia'), findsNothing);
     expect(harness.dashboard.loads, 1);
   });
@@ -757,13 +761,7 @@ void main() {
             greaterThanOrEqualTo(buildingRect.height * 0.8),
           );
           expect(
-            tester
-                .getRect(
-                  find
-                      .text('Nadhira Amalia Putri dengan Nama yang Panjang')
-                      .first,
-                )
-                .bottom,
+            tester.getRect(find.text('Nadhira')).bottom,
             lessThanOrEqualTo(cardTop - 16),
           );
 
@@ -917,24 +915,46 @@ void main() {
     }
   });
 
-  testWidgets('check-in and check-out icons are plain white glyphs', (
+  testWidgets("check-in and check-out icons wear the calendar's disc", (
     tester,
   ) async {
-    await _pumpHome(tester);
+    final harness = await _pumpHome(tester);
     final card = find.byType(HomeOverviewCard);
+    Finder icon(IconData glyph) =>
+        find.descendant(of: card, matching: find.byIcon(glyph));
+    CircleAvatar disc(IconData glyph) => tester.widget<CircleAvatar>(
+      find.ancestor(of: icon(glyph), matching: find.byType(CircleAvatar)),
+    );
+    const calendar = Icons.calendar_month_outlined;
+
     for (final glyph in [Icons.login_rounded, Icons.logout_rounded]) {
-      final icon = find.descendant(of: card, matching: find.byIcon(glyph));
-      expect(tester.widget<Icon>(icon).color, Colors.white);
-      // No filled circle behind it: nothing that looks like a button.
+      // The same soft, see-through disc and light glyph as the calendar.
+      expect(disc(glyph).backgroundColor, disc(calendar).backgroundColor);
       expect(
-        find.ancestor(of: icon, matching: find.byType(CircleAvatar)),
-        findsNothing,
+        tester.widget<Icon>(icon(glyph)).color,
+        tester.widget<Icon>(icon(calendar)).color,
       );
+      // Information, not a control: nothing to press, and pressing it does
+      // nothing.
+      for (final control in [InkWell, IconButton, ButtonStyleButton]) {
+        expect(
+          find.ancestor(of: icon(glyph), matching: find.byType(control)),
+          findsNothing,
+        );
+      }
+      await tester.tap(icon(glyph), warnIfMissed: false);
+      await tester.pumpAndSettle();
       expect(
-        find.ancestor(of: icon, matching: find.byType(InkWell)),
-        findsNothing,
+        harness.router.routerDelegate.currentConfiguration.uri.path,
+        RoutePaths.home,
       );
     }
+    // Sized to the two lines of time and label beside it, so larger than the
+    // calendar's.
+    expect(
+      disc(Icons.login_rounded).radius,
+      greaterThan(disc(calendar).radius!),
+    );
   });
 
   testWidgets('check-out mirrors check-in with its icon trailing', (
@@ -971,6 +991,103 @@ void main() {
       ),
     );
     expect(bars.value, auraSystemBars);
+  });
+
+  group('Greeting', () {
+    // The greeting line in the header (a one-word name is on the card too).
+    Finder line(String text) =>
+        find.descendant(of: find.byType(HomeHeader), matching: find.text(text));
+    double greetingSize(WidgetTester tester, String text) =>
+        tester.widget<Text>(line(text)).style!.fontSize!;
+    RenderParagraph greeting(WidgetTester tester, String text) =>
+        tester.renderObject<RenderParagraph>(line(text));
+    // The header's own size on a screen this wide.
+    double headerSize(double screen) =>
+        ((screen - 2 * (screen < 360 ? 16 : 18)) * 0.072).clamp(22.0, 28.0);
+    final testFont = Platform.environment['HOME_PREVIEW_FONT'] == null;
+
+    testWidgets('greets by the short name; the card keeps the full one', (
+      tester,
+    ) async {
+      await _pumpHome(
+        tester,
+        user: _user.copyWith(name: 'Muhammad Al Fatih Ramadhan'),
+      );
+      expect(find.text('Selamat datang,'), findsOneWidget);
+      expect(find.text('Al Fatih'), findsOneWidget);
+      expect(find.text('Muhammad Al Fatih Ramadhan'), findsOneWidget);
+    });
+
+    testWidgets('without a usable name it greets neutrally', (tester) async {
+      await _pumpHome(tester, user: _user.copyWith(name: ' - '));
+      expect(find.text('Selamat datang!'), findsOneWidget);
+      expect(find.text('Selamat datang,'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('always greets the account signed in now', (tester) async {
+      final harness = await _pumpHome(tester);
+      expect(find.text('Nadhira'), findsOneWidget);
+
+      harness.auth.onAuthenticated(
+        _user.copyWith(id: _user.id + 1, name: 'MUHAMMAD SATRIO'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Satrio'), findsOneWidget);
+      expect(find.text('Nadhira'), findsNothing);
+    });
+
+    for (final screen in [320.0, 393.0, 430.0, 768.0]) {
+      testWidgets('a name that fits keeps the header size (${screen}dp)', (
+        tester,
+      ) async {
+        await _pumpHome(tester, width: screen);
+        expect(greetingSize(tester, 'Nadhira'), headerSize(screen));
+        expect(greeting(tester, 'Nadhira').didExceedMaxLines, isFalse);
+      });
+    }
+
+    testWidgets('a longer name shrinks to fit its line, down to 20sp', (
+      tester,
+    ) async {
+      // Too wide at the header size in the test font (every glyph a full
+      // em), narrow enough at 20sp.
+      await _pumpHome(tester, user: _user.copyWith(name: 'Kartikasari Putri'));
+      final size = greetingSize(tester, 'Kartikasari');
+      expect(greeting(tester, 'Kartikasari').didExceedMaxLines, isFalse);
+      expect(size, inInclusiveRange(20, headerSize(390)));
+      if (testFont) expect(size, lessThan(headerSize(390)));
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final screen in [320.0, 393.0]) {
+      testWidgets(
+        'a word too long even at 20sp ends in an ellipsis (${screen}dp)',
+        (tester) async {
+          const word = 'Ijatsurijatinikuntonijatsurijatinikunton';
+          await _pumpHome(
+            tester,
+            width: screen,
+            user: _user.copyWith(name: word),
+          );
+          expect(greetingSize(tester, word), 20);
+          expect(greeting(tester, word).didExceedMaxLines, isTrue);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
+    testWidgets('large system text keeps it on one line', (tester) async {
+      await _pumpHome(
+        tester,
+        width: 360,
+        textScale: 2,
+        user: _user.copyWith(name: 'Reno Kurniawan'),
+      );
+      expect(greetingSize(tester, 'Reno'), headerSize(360));
+      expect(greeting(tester, 'Reno').didExceedMaxLines, isFalse);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('Pictures', () {

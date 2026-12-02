@@ -261,15 +261,7 @@ class _Summary extends StatelessWidget {
       children: [
         Row(
           children: [
-            const CircleAvatar(
-              radius: 15,
-              backgroundColor: Color(0x334FA0D2),
-              child: Icon(
-                Icons.calendar_month_outlined,
-                size: 18,
-                color: Color(0xFFE8F4FF),
-              ),
-            ),
+            const _InfoGlyph(Icons.calendar_month_outlined),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -340,9 +332,8 @@ class _AttendanceTime extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // A bare glyph, like the text beside it: a filled circle read as a
-    // button.
-    final glyph = Icon(icon, size: 26, color: Colors.white);
+    // The calendar's disc, sized to the two lines of time and label.
+    final glyph = _InfoGlyph(icon, radius: 18, size: 22);
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -367,6 +358,26 @@ class _AttendanceTime extends StatelessWidget {
       children: mirrored
           ? [Flexible(child: text), const SizedBox(width: 10), glyph]
           : [glyph, const SizedBox(width: 10), Flexible(child: text)],
+    );
+  }
+}
+
+/// An icon on a soft, see-through disc of the card's blue: it labels what is
+/// beside it. No solid fill, border or shadow, so it does not read as a
+/// button.
+class _InfoGlyph extends StatelessWidget {
+  const _InfoGlyph(this.icon, {this.radius = 15, this.size = 18});
+
+  final IconData icon;
+  final double radius;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: const Color(0x334FA0D2),
+      child: Icon(icon, size: size, color: const Color(0xFFE8F4FF)),
     );
   }
 }

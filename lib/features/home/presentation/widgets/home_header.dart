@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../../shared/utils/person_name.dart';
+import '../../../../shared/widgets/aura_form.dart';
 import 'home_artwork.dart';
 
 class HomeHeader extends StatelessWidget {
@@ -12,6 +14,8 @@ class HomeHeader extends StatelessWidget {
     super.key,
   });
 
+  /// The signed-in user's full name, greeted by its short form
+  /// ([greetingName]).
   final String name;
   final VoidCallback onLogout;
 
@@ -263,30 +267,9 @@ class HomeHeader extends StatelessWidget {
                   // Keep the greeting over the faded side of the backdrop.
                   Padding(
                     padding: EdgeInsets.only(right: width * 0.28),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Selamat datang,',
-                          style: TextStyle(
-                            color: Color(0xFF505E6A),
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: const Color(0xFF123F69),
-                            fontSize: (width * 0.072).clamp(22.0, 28.0),
-                            height: 1.15,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
+                    child: _Greeting(
+                      name: greetingName(name),
+                      fontSize: (width * 0.072).clamp(22.0, 28.0),
                     ),
                   ),
                   const SizedBox(height: 22),
@@ -352,4 +335,89 @@ class HomeHeader extends StatelessWidget {
     shaderCallback: gradient.createShader,
     child: child,
   );
+}
+
+/// "Selamat datang," over the user's short name, or just "Selamat datang!"
+/// when there is no usable one ([name] is `null`).
+///
+/// The name keeps to one line: at the header's size ([fontSize]) when it fits
+/// the width it is given, otherwise as large as fits, down to [_minNameSize],
+/// and only past that cut short with an ellipsis.
+class _Greeting extends StatelessWidget {
+  const _Greeting({required this.name, required this.fontSize});
+
+  final String? name;
+  final double fontSize;
+
+  /// Smallest size the name shrinks to: still a clear headline, above the
+  /// card's 16sp name and the 17sp section titles.
+  static const _minNameSize = 20.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final headline = LayoutBuilder(
+      builder: (context, constraints) {
+        final text = name ?? 'Selamat datang!';
+        final style = TextStyle(
+          color: const Color(0xFF123F69),
+          fontSize: fontSize,
+          height: 1.15,
+          fontWeight: FontWeight.w800,
+        );
+        return Text(
+          text,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
+          style: style.copyWith(
+            fontSize: _fittingSize(context, text, style, constraints.maxWidth),
+          ),
+        );
+      },
+    );
+    if (name == null) return headline;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Selamat datang,',
+          style: TextStyle(
+            color: Color(0xFF505E6A),
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 2),
+        headline,
+      ],
+    );
+  }
+
+  /// The largest size, from [style]'s down to [_minNameSize], at which [text]
+  /// fits [width] on one line, at the current text scale.
+  static double _fittingSize(
+    BuildContext context,
+    String text,
+    TextStyle style,
+    double width,
+  ) {
+    var size = style.fontSize!;
+    // Text scaling need not be linear (Android 14+), so each step is checked
+    // again; it settles at once or within a step or two. Sizes are rounded
+    // down to a tenth, so the name fits with room to spare rather than to
+    // the last fraction of a pixel.
+    for (var step = 0; step < 3 && size > _minNameSize; step++) {
+      final measured = AuraForm.textSize(
+        context,
+        text,
+        style.copyWith(fontSize: size),
+      ).width;
+      if (measured <= width) break;
+      size = math.max(
+        _minNameSize,
+        (size * width / measured * 10).floorToDouble() / 10,
+      );
+    }
+    return size;
+  }
 }
