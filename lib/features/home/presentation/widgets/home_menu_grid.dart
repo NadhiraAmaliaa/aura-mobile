@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import 'home_artwork.dart';
@@ -7,33 +5,14 @@ import 'home_layout.dart';
 
 typedef _MenuItem = ({
   String title,
-  String description,
   String asset,
   Color tint,
   Color color,
   VoidCallback onTap,
 });
 
-// Zero letter spacing overrides the inherited M3 body tracking (0.25), which
-// otherwise pushes short phrases onto an extra line in the narrow cards.
-const _descriptionStyle = TextStyle(
-  color: Color(0xFF58636A),
-  fontSize: 12,
-  height: 1.35,
-  letterSpacing: 0,
-);
-
-/// White card rim. `Ink` insets its child by the border, so content width
-/// calculations must subtract it too.
+/// White card rim. `Ink` insets its child by the border.
 const _borderWidth = 3.0;
-
-/// Forces every description line to the same height, so a reserved line count
-/// translates into an exact, predictable block height.
-const _descriptionStrut = StrutStyle(
-  fontSize: 12,
-  height: 1.35,
-  forceStrutHeight: true,
-);
 
 class HomeMenuGrid extends StatelessWidget {
   const HomeMenuGrid({
@@ -49,18 +28,16 @@ class HomeMenuGrid extends StatelessWidget {
 
   static const _gap = 8.0;
 
-  /// Narrowest card (at 1.0 text scale) that still reads well three-across;
-  /// below it the menu becomes a single column of horizontal tiles.
+  /// Narrowest card (at 1.0 text scale) whose title still fits on one line
+  /// three-across; below it the menu becomes a single column of horizontal
+  /// tiles.
   static const _minCardWidth = 94.0;
-
-  static const _maxDescriptionLines = 4;
 
   @override
   Widget build(BuildContext context) {
     final List<_MenuItem> items = [
       (
         title: 'Profil',
-        description: 'Lihat dan kelola informasi profil Anda',
         asset: HomeArtwork.menuProfile,
         tint: const Color(0xFFE1EEDC),
         color: const Color(0xFF2B713D),
@@ -68,7 +45,6 @@ class HomeMenuGrid extends StatelessWidget {
       ),
       (
         title: 'Absensi',
-        description: 'Lakukan absensi kehadiran harian',
         asset: HomeArtwork.menuAttendance,
         tint: const Color(0xFFD8E7FC),
         color: const Color(0xFF145F9B),
@@ -76,7 +52,6 @@ class HomeMenuGrid extends StatelessWidget {
       ),
       (
         title: 'Izin',
-        description: 'Ajukan izin, sakit, atau pulang cepat',
         asset: HomeArtwork.menuLeave,
         tint: const Color(0xFFFFEFD3),
         color: const Color(0xFF97610B),
@@ -118,19 +93,14 @@ class HomeMenuGrid extends StatelessWidget {
                 ],
               );
             }
-            final lines = _descriptionLines(
-              context,
-              items,
-              cardWidth - (_borderWidth + _MenuCard.padding) * 2,
-            );
+            // Every card is its picture (one width, one height) and a
+            // one-line title, so the row lines up by itself.
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (final (index, item) in items.indexed) ...[
                   if (index > 0) const SizedBox(width: _gap),
-                  Expanded(
-                    child: _MenuCard(item: item, descriptionLines: lines),
-                  ),
+                  Expanded(child: _MenuCard(item: item)),
                 ],
               ],
             );
@@ -139,46 +109,20 @@ class HomeMenuGrid extends StatelessWidget {
       ],
     );
   }
-
-  /// Lines needed by the longest description at [width]. Every card reserves
-  /// this many lines, so the row lines up without an intrinsic-height pass.
-  static int _descriptionLines(
-    BuildContext context,
-    List<_MenuItem> items,
-    double width,
-  ) {
-    final style = DefaultTextStyle.of(context).style.merge(_descriptionStyle);
-    var lines = 1;
-    for (final item in items) {
-      final painter = TextPainter(
-        text: TextSpan(text: item.description, style: style),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-        strutStyle: _descriptionStrut,
-      )..layout(maxWidth: width);
-      lines = math.max(lines, painter.computeLineMetrics().length);
-      painter.dispose();
-    }
-    return math.min(lines, _maxDescriptionLines);
-  }
 }
 
-/// Three-across card: illustration on top, text below.
+/// Three-across card: illustration on top, its title centred below.
 class _MenuCard extends StatelessWidget {
-  const _MenuCard({required this.item, required this.descriptionLines});
+  const _MenuCard({required this.item});
 
   final _MenuItem item;
-  final int descriptionLines;
-
-  static const padding = 8.0;
 
   @override
   Widget build(BuildContext context) {
-    final lineHeight = MediaQuery.textScalerOf(context).scale(12) * 1.35;
     return _MenuSurface(
       item: item,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // The illustrations carry wide transparent margins; a 3:2 cover box
           // trims only that empty space so the artwork itself reads larger.
@@ -190,34 +134,13 @@ class _MenuCard extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(padding, 4, padding, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: item.color,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: lineHeight * descriptionLines,
-                  ),
-                  child: Text(
-                    item.description,
-                    maxLines: descriptionLines,
-                    overflow: TextOverflow.ellipsis,
-                    style: _descriptionStyle,
-                    strutStyle: _descriptionStrut,
-                  ),
-                ),
-              ],
+            padding: const EdgeInsets.fromLTRB(6, 6, 6, 12),
+            child: Text(
+              item.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: _titleStyle(item),
             ),
           ),
         ],
@@ -225,6 +148,10 @@ class _MenuCard extends StatelessWidget {
     );
   }
 }
+
+/// A menu entry's title, in its accent colour.
+TextStyle _titleStyle(_MenuItem item) =>
+    TextStyle(color: item.color, fontSize: 17, fontWeight: FontWeight.w700);
 
 /// Single-column tile for narrow screens or large text.
 class _MenuTile extends StatelessWidget {
@@ -250,23 +177,7 @@ class _MenuTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.title,
-                    style: TextStyle(
-                      color: item.color,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(item.description, style: _descriptionStyle),
-                ],
-              ),
-            ),
+            Expanded(child: Text(item.title, style: _titleStyle(item))),
           ],
         ),
       ),
@@ -287,7 +198,7 @@ class _MenuSurface extends StatelessWidget {
     return Semantics(
       button: true,
       onTap: item.onTap,
-      label: '${item.title}. ${item.description}',
+      label: item.title,
       excludeSemantics: true,
       child: DecoratedBox(
         decoration: BoxDecoration(

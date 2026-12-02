@@ -291,13 +291,11 @@ class _Summary extends StatelessWidget {
               label: 'Check In',
               time: attendance?.checkInTime,
               icon: Icons.login_rounded,
-              incoming: true,
             );
             final checkOut = _AttendanceTime(
               label: 'Check Out',
               time: attendance?.checkOutTime,
               icon: Icons.logout_rounded,
-              incoming: false,
               mirrored: !stacked,
             );
             if (stacked) {
@@ -330,31 +328,21 @@ class _AttendanceTime extends StatelessWidget {
     required this.label,
     required this.time,
     required this.icon,
-    required this.incoming,
     this.mirrored = false,
   });
 
   final String label;
   final String? time;
   final IconData icon;
-  final bool incoming;
 
   /// Places the icon after the text, pinned to the trailing edge.
   final bool mirrored;
 
   @override
   Widget build(BuildContext context) {
-    final badge = CircleAvatar(
-      radius: 22,
-      backgroundColor: incoming
-          ? const Color(0xFFEAF5E7)
-          : const Color(0xFFE4F0FC),
-      child: Icon(
-        icon,
-        size: 22,
-        color: incoming ? const Color(0xFF367D49) : const Color(0xFF28618D),
-      ),
-    );
+    // A bare glyph, like the text beside it: a filled circle read as a
+    // button.
+    final glyph = Icon(icon, size: 26, color: Colors.white);
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -377,8 +365,8 @@ class _AttendanceTime extends StatelessWidget {
           ? MainAxisAlignment.end
           : MainAxisAlignment.start,
       children: mirrored
-          ? [Flexible(child: text), const SizedBox(width: 10), badge]
-          : [badge, const SizedBox(width: 10), Flexible(child: text)],
+          ? [Flexible(child: text), const SizedBox(width: 10), glyph]
+          : [glyph, const SizedBox(width: 10), Flexible(child: text)],
     );
   }
 }

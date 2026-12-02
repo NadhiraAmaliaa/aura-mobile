@@ -507,7 +507,7 @@ void main() {
     final handle = tester.ensureSemantics();
     try {
       await _pumpHome(tester);
-      const label = 'Profil. Lihat dan kelola informasi profil Anda';
+      const label = 'Profil';
       expect(
         tester.getSemantics(find.bySemanticsLabel(label)),
         matchesSemantics(label: label, isButton: true, hasTapAction: true),
@@ -830,17 +830,17 @@ void main() {
 
           // Truncation depends on real glyph widths: the default test font
           // draws every glyph as a full em square, so check only with Roboto.
-          for (final description in [
+          for (final title in [
             if (Platform.environment['HOME_PREVIEW_FONT'] != null) ...[
-              'Lihat dan kelola informasi profil Anda',
-              'Lakukan absensi kehadiran harian',
-              'Ajukan izin, sakit, atau pulang cepat',
+              'Profil',
+              'Absensi',
+              'Izin',
             ],
           ]) {
             final paragraph = tester.renderObject<RenderParagraph>(
-              find.text(description),
+              find.text(title),
             );
-            expect(paragraph.didExceedMaxLines, isFalse, reason: description);
+            expect(paragraph.didExceedMaxLines, isFalse, reason: title);
           }
 
           // Capture the first screen the user sees, before scrolling.
@@ -896,6 +896,45 @@ void main() {
     final attendance = _menuRect(tester, 'Absensi');
     expect(attendance.left, profile.left);
     expect(attendance.top, greaterThan(profile.bottom));
+  });
+
+  testWidgets('menu cards show their picture and title only', (tester) async {
+    await _pumpHome(tester);
+    for (final description in [
+      'Lihat dan kelola informasi profil Anda',
+      'Lakukan absensi kehadiran harian',
+      'Ajukan izin, sakit, atau pulang cepat',
+    ]) {
+      expect(find.text(description), findsNothing);
+    }
+    // Each title sits centred under its picture.
+    for (final title in ['Profil', 'Absensi', 'Izin']) {
+      final card = _menuRect(tester, title);
+      expect(
+        tester.getCenter(find.text(title)).dx,
+        closeTo(card.center.dx, 0.5),
+      );
+    }
+  });
+
+  testWidgets('check-in and check-out icons are plain white glyphs', (
+    tester,
+  ) async {
+    await _pumpHome(tester);
+    final card = find.byType(HomeOverviewCard);
+    for (final glyph in [Icons.login_rounded, Icons.logout_rounded]) {
+      final icon = find.descendant(of: card, matching: find.byIcon(glyph));
+      expect(tester.widget<Icon>(icon).color, Colors.white);
+      // No filled circle behind it: nothing that looks like a button.
+      expect(
+        find.ancestor(of: icon, matching: find.byType(CircleAvatar)),
+        findsNothing,
+      );
+      expect(
+        find.ancestor(of: icon, matching: find.byType(InkWell)),
+        findsNothing,
+      );
+    }
   });
 
   testWidgets('check-out mirrors check-in with its icon trailing', (
