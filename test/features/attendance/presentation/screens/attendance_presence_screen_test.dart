@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:aura_mobile/core/location/location_result.dart';
 import 'package:aura_mobile/features/attendance/data/local/attendance_queue_entry.dart';
@@ -16,6 +18,7 @@ import 'package:aura_mobile/features/attendance/presentation/screens/attendance_
 import 'package:aura_mobile/features/attendance/presentation/widgets/attendance_map.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -221,7 +224,13 @@ Future<void> _pumpScreen(
   }
 
   await tester.pumpWidget(
-    UncontrolledProviderScope(container: container, child: app),
+    UncontrolledProviderScope(
+      container: container,
+      child: RepaintBoundary(
+        key: const ValueKey('attendance-preview'),
+        child: app,
+      ),
+    ),
   );
   // Resolve the async providers. The live clock ticks every second and a
   // loading spinner never settles, so pump explicitly instead of settling.
@@ -229,8 +238,56 @@ Future<void> _pumpScreen(
   await tester.pump(const Duration(milliseconds: 100));
 }
 
+/// Writes `build/attendance-preview/<name>.png` when run with
+/// `--dart-define=ATTENDANCE_PREVIEW=true`, for visual review of the screen.
+/// The map is the test placeholder (see [_pumpScreen]).
+Future<void> _capturePreview(WidgetTester tester, String name) async {
+  if (!const bool.fromEnvironment('ATTENDANCE_PREVIEW')) return;
+  await tester.runAsync(() async {
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(const ValueKey('attendance-preview')),
+    );
+    final image = await boundary.toImage(pixelRatio: 2);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    await Directory('build/attendance-preview').create(recursive: true);
+    await File(
+      'build/attendance-preview/$name.png',
+    ).writeAsBytes(bytes!.buffer.asUint8List());
+    image.dispose();
+  });
+}
+
 void main() {
   final fuchsia = TargetPlatformVariant.only(TargetPlatform.fuchsia);
+
+  setUpAll(() async {
+    final fontPath = Platform.environment['ATTENDANCE_PREVIEW_FONT'];
+    if (fontPath == null) return;
+    final loader = FontLoader('Roboto')
+      ..addFont(File(fontPath).readAsBytes().then(ByteData.sublistView));
+    await loader.load();
+    final iconLoader = FontLoader('MaterialIcons')
+      ..addFont(
+        File(
+          '${File(fontPath).parent.path}/materialicons-regular.otf',
+        ).readAsBytes().then(ByteData.sublistView),
+      );
+    await iconLoader.load();
+  });
+
+  // One test per state: replacing the tree mid-test leaves a pending timer.
+  for (final (name, today) in [
+    ('presensi-checked-in', _today),
+    ('presensi-empty', _todayEmpty),
+  ]) {
+    testWidgets('captures a preview of the Presensi screen ($name)', (
+      tester,
+    ) async {
+      await _pumpScreen(tester, today: today);
+      expect(tester.takeException(), isNull);
+      await _capturePreview(tester, name);
+    }, variant: fuchsia);
+  }
 
   /// The Check In (0) or Check Out (1) action.
   FilledButton action(WidgetTester tester, int index) =>
