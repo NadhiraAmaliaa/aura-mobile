@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/routes.dart';
+import '../../../../shared/theme/system_bars.dart';
 
 // Heading, body and page tokens reused verbatim from
 // attendance_dashboard_screen.dart (itself taken from Home); the pastel card
@@ -116,9 +116,7 @@ class LeaveLandingScreen extends StatelessWidget {
               fontSize: 20,
               fontWeight: FontWeight.w700,
             ),
-            systemOverlayStyle: SystemUiOverlayStyle.dark.copyWith(
-              statusBarColor: Colors.transparent,
-            ),
+            systemOverlayStyle: auraSystemBars,
           ),
           body: ListView(
             padding: EdgeInsets.fromLTRB(horizontal, 8, horizontal, 24),
@@ -366,7 +364,7 @@ class _SubmitCard extends StatelessWidget {
 
   static const _titleStyle = TextStyle(
     color: _heading,
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: FontWeight.w700,
     height: 1.2,
   );

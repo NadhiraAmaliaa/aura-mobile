@@ -168,7 +168,7 @@ class LeaveRequestHeading extends StatelessWidget {
     gap: 14,
     titleStyle: TextStyle(
       color: AuraForm.heading,
-      fontSize: 22,
+      fontSize: 20,
       fontWeight: FontWeight.w700,
       height: 1.2,
       letterSpacing: 0,

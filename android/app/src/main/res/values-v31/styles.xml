@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+ draws its own splash screen (SplashScreen API) from these
+         attributes rather than from the window background: AURA's pale blue
+         and the logo, instead of the default launcher-icon splash. Same as
+         values/styles.xml otherwise.
+
+         splash_icon is a plain bitmap per density (drawable-*dpi): a square
+         288dp canvas, the size the system gives an icon without an icon
+         background, with the logo at 160dp in the middle, the same size as
+         launch_background and the Flutter splash. The system scales the whole
+         canvas into its icon slot and shows only the central 192dp circle;
+         the logo's corners stay about 87dp from the centre, so it is never
+         cut off. Do not turn it back into a layer-list with fixed-dp items:
+         those keep their dp size while the system lays the icon out in a
+         smaller box and then scales that box up, which showed the logo
+         oversized and clipped. -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@color/splash_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@color/splash_background</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+    </style>
+    <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+    </style>
+</resources>

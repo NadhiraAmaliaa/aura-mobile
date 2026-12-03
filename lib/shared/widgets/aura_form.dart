@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../theme/system_bars.dart';
 import '../utils/indo_date.dart';
 
 /// Look shared by AURA's leave pages, so they read as one design: the request
@@ -199,9 +199,7 @@ class AuraPageScaffold extends StatelessWidget {
               fontSize: 20,
               fontWeight: FontWeight.w700,
             ),
-            systemOverlayStyle: SystemUiOverlayStyle.dark.copyWith(
-              statusBarColor: Colors.transparent,
-            ),
+            systemOverlayStyle: auraSystemBars,
           ),
           body: body,
         ),

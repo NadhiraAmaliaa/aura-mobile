@@ -19,9 +19,9 @@ import '../../features/profile/presentation/screens/contact_edit_screen.dart';
 import '../../features/profile/presentation/screens/internship_info_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/surat/presentation/screens/surat_submit_screen.dart';
-import '../bootstrap/bootstrap_page.dart';
 import '../bootstrap/offline_bootstrap_provider.dart';
 import '../splash_page.dart';
+import '../startup_view.dart';
 import 'routes.dart';
 
 part 'app_router.g.dart';
@@ -45,52 +45,68 @@ GoRouter router(Ref ref) {
       final auth = ref.read(authProvider);
       final location = state.matchedLocation;
 
-      // Session still resolving on cold start -> hold on the splash.
+      // Session still resolving on cold start -> hold on the splash. A restore
+      // that failed outright (e.g. unreadable secure storage) also holds here:
+      // it is neither signed in nor signed out, and the splash offers a retry.
       if (auth.isLoading || !auth.hasValue) {
         return location == RoutePaths.splash ? null : RoutePaths.splash;
       }
 
-      final isAuthenticated = auth.value is Authenticated;
+      final session = auth.value;
       final atLogin = location == RoutePaths.login;
       final atSplash = location == RoutePaths.splash;
-      final atBootstrap = location == RoutePaths.bootstrap;
 
-      if (!isAuthenticated) {
+      if (session is! Authenticated) {
         return atLogin ? null : RoutePaths.login;
       }
 
-      // Authenticated, but the minimum offline dataset must be prepared before
-      // the app is usable. Hold on the bootstrap page (spinner / retry) until
-      // it is ready for this user.
+      // Authenticated, but the minimum offline dataset must be ready for this
+      // user before any page past sign-in opens, so no feature screen starts
+      // working before its offline data exists. The wait stays on the page
+      // already showing, with no loading page of its own: a cold start keeps
+      // the splash up (usually an instant cache hit), and a fresh sign-in
+      // keeps Login, its button still busy. A failure, once automatic retries
+      // are exhausted, is explained on the splash with a retry.
       final bootstrap = ref.read(offlineBootstrapProvider);
-      if (!bootstrap.hasValue || bootstrap.hasError) {
-        return atBootstrap ? null : RoutePaths.bootstrap;
+      if (!isOfflineBootstrapReady(bootstrap, userId: session.user.id)) {
+        final failed = bootstrap.hasError && !bootstrap.isLoading;
+        if (atLogin && !failed) return null;
+        return atSplash ? null : RoutePaths.splash;
       }
 
-      // Ready. Authenticated users have no business on splash/login/bootstrap.
-      if (atLogin || atSplash || atBootstrap) return RoutePaths.home;
+      // Ready. Authenticated users have no business on splash/login.
+      if (atLogin || atSplash) return RoutePaths.home;
       return null;
     },
     routes: [
+      // The startup hand-offs (splash, login, Home) cross-fade; see
+      // _StartupPage.
       GoRoute(
         path: RoutePaths.splash,
         name: RouteNames.splash,
-        builder: (context, state) => const SplashPage(),
+        pageBuilder: (context, state) => _StartupPage(
+          key: state.pageKey,
+          name: state.name,
+          child: const SplashPage(),
+        ),
       ),
       GoRoute(
         path: RoutePaths.login,
         name: RouteNames.login,
-        builder: (context, state) => const LoginScreen(),
-      ),
-      GoRoute(
-        path: RoutePaths.bootstrap,
-        name: RouteNames.bootstrap,
-        builder: (context, state) => const BootstrapPage(),
+        pageBuilder: (context, state) => _StartupPage(
+          key: state.pageKey,
+          name: state.name,
+          child: const LoginScreen(),
+        ),
       ),
       GoRoute(
         path: RoutePaths.home,
         name: RouteNames.home,
-        builder: (context, state) => const HomeScreen(),
+        pageBuilder: (context, state) => _StartupPage(
+          key: state.pageKey,
+          name: state.name,
+          child: const HomeScreen(),
+        ),
       ),
       GoRoute(
         path: RoutePaths.attendance,
@@ -168,4 +184,78 @@ GoRouter router(Ref ref) {
       ),
     ],
   );
+}
+
+/// How long a startup hand-off takes: short enough not to slow startup down.
+const _startupFade = Duration(milliseconds: 200);
+
+/// The page of a startup hand-off route (splash, login, Home).
+///
+/// Its route takes over in place instead of with the platform push (a slide
+/// on iOS, a 450ms fade-forward on Android), so leaving the splash — which
+/// matches the native launch screen — reads as one continuous screen: from
+/// the plain splash, the splash dissolves away over it ([StartupReveal]);
+/// otherwise (Login to Home, a failure to Home) it fades in over the page it
+/// replaces.
+/// Everything else is a regular Material page route; in particular a page
+/// later pushed on top (Home → Profile, Attendance, Leave) still moves it out
+/// with the platform transition, exactly as with a [MaterialPage].
+class _StartupPage extends Page<void> {
+  const _StartupPage({required this.child, super.key, super.name});
+
+  final Widget child;
+
+  @override
+  Route<void> createRoute(BuildContext context) => _StartupPageRoute(
+    this,
+    overSplash: child is! SplashPage && SplashPage.showsPlainLogo,
+  );
+}
+
+class _StartupPageRoute extends PageRoute<void>
+    with MaterialRouteTransitionMixin<void> {
+  _StartupPageRoute(_StartupPage page, {required this.overSplash})
+    : super(settings: page);
+
+  /// Whether this page takes over from the plain splash: it is then in place
+  /// at once, under a copy of the splash that dissolves once the page is on
+  /// screen ([StartupReveal]), instead of fading in over it. A fade starting
+  /// with the page's first, costliest frame lost its opening to that frame
+  /// and read as a cut on a phone.
+  final bool overSplash;
+
+  @override
+  Widget buildContent(BuildContext context) {
+    final child = (settings as _StartupPage).child;
+    return overSplash ? StartupReveal(child: child) : child;
+  }
+
+  @override
+  bool get maintainState => true;
+
+  @override
+  Duration get transitionDuration => overSplash ? Duration.zero : _startupFade;
+
+  @override
+  Duration get reverseTransitionDuration => _startupFade;
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return FadeTransition(
+      opacity: CurveTween(curve: Curves.easeOut).animate(animation),
+      // The platform transition, with its entrance already complete, still
+      // handles this page being covered by one pushed on top.
+      child: super.buildTransitions(
+        context,
+        kAlwaysCompleteAnimation,
+        secondaryAnimation,
+        child,
+      ),
+    );
+  }
 }

@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:aura_mobile/app/router/routes.dart';
+import 'package:aura_mobile/features/attendance/data/local/dashboard_cache_store.dart';
+import 'package:aura_mobile/features/attendance/data/local/offline_providers.dart';
 import 'package:aura_mobile/features/attendance/data/models/attendance_models.dart';
 import 'package:aura_mobile/features/attendance/presentation/providers/attendance_dashboard_notifier.dart';
 import 'package:aura_mobile/features/attendance/presentation/providers/attendance_queue_controller.dart';
@@ -11,8 +13,11 @@ import 'package:aura_mobile/features/auth/data/models/user_model.dart';
 import 'package:aura_mobile/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:aura_mobile/features/auth/presentation/providers/auth_state.dart';
 import 'package:aura_mobile/features/home/presentation/screens/home_screen.dart';
+import 'package:aura_mobile/features/home/presentation/widgets/home_artwork.dart';
 import 'package:aura_mobile/features/home/presentation/widgets/home_header.dart';
+import 'package:aura_mobile/features/home/presentation/widgets/home_motivation_banner.dart';
 import 'package:aura_mobile/features/home/presentation/widgets/home_overview_card.dart';
+import 'package:aura_mobile/shared/theme/system_bars.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -50,6 +55,37 @@ const _dashboard = AttendanceDashboardModel(
   summary: MonthlySummaryModel(month: '2026-07'),
 );
 
+/// The same day, after the check-out was recorded too.
+final _checkedOut = _dashboard.copyWith(
+  today: _dashboard.today.copyWith(
+    attendance: _dashboard.today.attendance!.copyWith(checkOutTime: '16:05'),
+  ),
+);
+
+/// The same day, before any check-in.
+final _notCheckedIn = _dashboard.copyWith(
+  today: _dashboard.today.copyWith(attendance: null),
+);
+
+/// Dashboard snapshots stored on the device, by user id. Reads wait for
+/// [gate] when one is set.
+class _StoredDashboards implements DashboardCacheStore {
+  _StoredDashboards(this.byUser, {this.gate});
+
+  final Map<int, AttendanceDashboardModel> byUser;
+  final Completer<void>? gate;
+
+  @override
+  Future<AttendanceDashboardModel?> read(int userId) async {
+    await gate?.future;
+    return byUser[userId];
+  }
+
+  @override
+  Future<void> save(int userId, AttendanceDashboardModel dashboard) async =>
+      byUser[userId] = dashboard;
+}
+
 class _Auth extends AuthNotifier {
   _Auth(this.user);
 
@@ -84,6 +120,13 @@ class _Dashboard extends AttendanceDashboardNotifier {
     state = const AsyncLoading();
     state = await AsyncValue.guard(load);
   }
+
+  @override
+  Future<void> silentRefresh() async {
+    loads++;
+    final refreshed = await AsyncValue.guard(load);
+    if (refreshed is AsyncData<AttendanceDashboardModel>) state = refreshed;
+  }
 }
 
 Future<
@@ -101,6 +144,9 @@ _pumpHome(
   Future<AttendanceDashboardModel> Function()? load,
   int pending = 0,
   AsyncValue<String?> currentDate = const AsyncData('2026-07-22'),
+  Stream<String?>? currentDates,
+  Map<int, AttendanceDashboardModel> stored = const {},
+  Completer<void>? storedRead,
   double width = 390,
   double height = 1000,
   double textScale = 1,
@@ -119,7 +165,13 @@ _pumpHome(
       authProvider.overrideWith(() => auth),
       attendanceDashboardProvider.overrideWith(() => dashboard),
       pendingAttendanceCountProvider.overrideWith((ref) => pending),
-      trustedAttendanceDateProvider.overrideWithValue(currentDate),
+      if (currentDates != null)
+        trustedAttendanceDateProvider.overrideWith((ref) => currentDates)
+      else
+        trustedAttendanceDateProvider.overrideWithValue(currentDate),
+      dashboardCacheStoreProvider.overrideWith(
+        (ref) async => _StoredDashboards({...stored}, gate: storedRead),
+      ),
     ],
   );
   addTearDown(container.dispose);
@@ -233,7 +285,9 @@ void main() {
     'shows real identity, dated attendance and times without unsupported UI',
     (tester) async {
       final harness = await _pumpHome(tester);
-      expect(find.text('Nadhira Amalia'), findsNWidgets(2));
+      // Greeted by first name; the card keeps the full one.
+      expect(find.text('Nadhira'), findsOneWidget);
+      expect(find.text('Nadhira Amalia'), findsOneWidget);
       expect(find.text('NIM: 8005312'), findsOneWidget);
       expect(find.text('Bagian Operasional'), findsOneWidget);
       expect(find.text('Absensi, 22 Juli 2026'), findsOneWidget);
@@ -447,7 +501,9 @@ void main() {
     final harness = await _pumpHome(tester);
     harness.auth.updateUser(_user.copyWith(name: 'Nama Diperbarui'));
     await tester.pumpAndSettle();
-    expect(find.text('Nama Diperbarui'), findsNWidgets(2));
+    expect(find.text('Nama'), findsOneWidget);
+    expect(find.text('Nama Diperbarui'), findsOneWidget);
+    expect(find.text('Nadhira'), findsNothing);
     expect(find.text('Nadhira Amalia'), findsNothing);
     expect(harness.dashboard.loads, 1);
   });
@@ -456,7 +512,7 @@ void main() {
     final handle = tester.ensureSemantics();
     try {
       await _pumpHome(tester);
-      const label = 'Profil. Lihat dan kelola informasi profil Anda';
+      const label = 'Profil';
       expect(
         tester.getSemantics(find.bySemanticsLabel(label)),
         matchesSemantics(label: label, isButton: true, hasTapAction: true),
@@ -466,18 +522,182 @@ void main() {
     }
   });
 
-  testWidgets('pull to refresh uses the existing dashboard notifier', (
+  testWidgets('pull to refresh keeps the times on screen while it reloads', (
     tester,
   ) async {
-    final harness = await _pumpHome(tester);
+    final reload = Completer<AttendanceDashboardModel>();
+    var calls = 0;
+    final harness = await _pumpHome(
+      tester,
+      load: () => calls++ == 0 ? Future.value(_dashboard) : reload.future,
+    );
     await tester.drag(find.byType(SingleChildScrollView), const Offset(0, 400));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // The pull indicator shows the request; the card keeps its times.
     expect(harness.dashboard.loads, 2);
     expect(find.text('07:37'), findsOneWidget);
+    expect(find.bySemanticsLabel('Memuat absensi'), findsNothing);
+
+    reload.complete(_checkedOut);
+    await tester.pumpAndSettle();
+    expect(find.text('16:05'), findsOneWidget);
+  });
+
+  group('Stored snapshot while attendance loads', () {
+    testWidgets('shows it at once, then the live data from the server', (
+      tester,
+    ) async {
+      final live = Completer<AttendanceDashboardModel>();
+      await _pumpHome(
+        tester,
+        load: () => live.future,
+        stored: {_user.id: _dashboard},
+        settle: false,
+      );
+
+      // No spinner: the snapshot stored on the device, at once.
+      expect(find.bySemanticsLabel('Memuat absensi'), findsNothing);
+      expect(find.text('Absensi, 22 Juli 2026'), findsOneWidget);
+      expect(find.text('07:37'), findsOneWidget);
+
+      // The server's answer replaces it as soon as it lands.
+      live.complete(_checkedOut);
+      await tester.pumpAndSettle();
+      expect(find.text('07:37'), findsOneWidget);
+      expect(find.text('16:05'), findsOneWidget);
+    });
+
+    testWidgets('holds its place, blank, while the snapshot is read', (
+      tester,
+    ) async {
+      final read = Completer<void>();
+      await _pumpHome(
+        tester,
+        load: () => Completer<AttendanceDashboardModel>().future,
+        stored: {_user.id: _dashboard},
+        storedRead: read,
+        settle: false,
+      );
+      final card = find.byType(HomeOverviewCard);
+      final height = tester.getSize(card).height;
+
+      // Neither a spinner nor any attendance shown in the meantime: the kept
+      // place is blank and out of reach of taps and screen readers.
+      expect(find.bySemanticsLabel('Memuat absensi'), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('Absensi,')), findsNothing);
+      expect(find.textContaining('Absensi,').hitTestable(), findsNothing);
+      expect(
+        tester
+            .widget<Visibility>(
+              find.ancestor(
+                of: find.textContaining('Absensi,'),
+                matching: find.byType(Visibility),
+              ),
+            )
+            .visible,
+        isFalse,
+      );
+
+      read.complete();
+      await tester.pump();
+      await tester.pump();
+
+      // The snapshot takes exactly the place that was kept for it.
+      expect(find.text('07:37'), findsOneWidget);
+      expect(tester.getSize(card).height, height);
+    });
+
+    testWidgets('a snapshot from an earlier day is never shown as today', (
+      tester,
+    ) async {
+      await _pumpHome(
+        tester,
+        load: () => Completer<AttendanceDashboardModel>().future,
+        stored: {_user.id: _dashboard},
+        currentDate: const AsyncData('2026-07-23'),
+        settle: false,
+      );
+
+      expect(find.text('Absensi, 23 Juli 2026'), findsOneWidget);
+      expect(find.text('--:--'), findsNWidgets(2));
+      expect(find.text('07:37'), findsNothing);
+    });
+
+    testWidgets('waits for the trusted date, holding its place blank', (
+      tester,
+    ) async {
+      final dates = StreamController<String?>();
+      addTearDown(dates.close);
+      await _pumpHome(
+        tester,
+        load: () => Completer<AttendanceDashboardModel>().future,
+        stored: {_user.id: _dashboard},
+        currentDates: dates.stream,
+        settle: false,
+      );
+      final card = find.byType(HomeOverviewCard);
+      final height = tester.getSize(card).height;
+
+      // The date is not known yet (the snapshot could be yesterday's), which
+      // takes a few milliseconds as Home opens: nothing shown meanwhile, and
+      // no spinner flashing just before the times.
+      expect(find.bySemanticsLabel('Memuat absensi'), findsNothing);
+      expect(find.textContaining('Absensi,').hitTestable(), findsNothing);
+      expect(find.text('07:37'), findsNothing);
+
+      dates.add('2026-07-23');
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Absensi, 23 Juli 2026'), findsOneWidget);
+      expect(find.text('--:--'), findsNWidgets(2));
+      expect(find.text('07:37'), findsNothing);
+      expect(tester.getSize(card).height, height);
+    });
+
+    testWidgets("only the signed-in user's snapshot is ever used", (
+      tester,
+    ) async {
+      await _pumpHome(
+        tester,
+        load: () => Completer<AttendanceDashboardModel>().future,
+        stored: {_user.id + 1: _dashboard},
+        settle: false,
+      );
+
+      expect(find.bySemanticsLabel('Memuat absensi'), findsOneWidget);
+      expect(find.text('07:37'), findsNothing);
+    });
+
+    testWidgets('a synced check-in updates the times without a spinner', (
+      tester,
+    ) async {
+      final reload = Completer<AttendanceDashboardModel>();
+      var calls = 0;
+      final harness = await _pumpHome(
+        tester,
+        load: () => calls++ == 0 ? Future.value(_notCheckedIn) : reload.future,
+      );
+      expect(find.text('--:--'), findsNWidgets(2));
+
+      // What the attendance queue does once a capture has synced.
+      harness.container.invalidate(attendanceDashboardProvider);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.bySemanticsLabel('Memuat absensi'), findsNothing);
+      expect(find.text('--:--'), findsNWidgets(2));
+
+      reload.complete(_dashboard);
+      await tester.pumpAndSettle();
+      expect(find.text('07:37'), findsOneWidget);
+      expect(find.text('--:--'), findsOneWidget);
+    });
   });
 
   for (final viewport in [
     (width: 320.0, height: 568.0),
+    (width: 320.0, height: 640.0),
     (width: 360.0, height: 640.0),
     (width: 393.0, height: 852.0),
     (width: 430.0, height: 932.0),
@@ -543,13 +763,7 @@ void main() {
             greaterThanOrEqualTo(buildingRect.height * 0.8),
           );
           expect(
-            tester
-                .getRect(
-                  find
-                      .text('Nadhira Amalia Putri dengan Nama yang Panjang')
-                      .first,
-                )
-                .bottom,
+            tester.getRect(find.text('Nadhira')).bottom,
             lessThanOrEqualTo(cardTop - 16),
           );
 
@@ -616,17 +830,17 @@ void main() {
 
           // Truncation depends on real glyph widths: the default test font
           // draws every glyph as a full em square, so check only with Roboto.
-          for (final description in [
+          for (final title in [
             if (Platform.environment['HOME_PREVIEW_FONT'] != null) ...[
-              'Lihat dan kelola informasi profil Anda',
-              'Lakukan absensi kehadiran harian',
-              'Ajukan izin, sakit, atau pulang cepat',
+              'Profil',
+              'Absensi',
+              'Izin',
             ],
           ]) {
             final paragraph = tester.renderObject<RenderParagraph>(
-              find.text(description),
+              find.text(title),
             );
-            expect(paragraph.didExceedMaxLines, isFalse, reason: description);
+            expect(paragraph.didExceedMaxLines, isFalse, reason: title);
           }
 
           // Capture the first screen the user sees, before scrolling.
@@ -638,9 +852,95 @@ void main() {
           await tester.ensureVisible(find.text('Tetap semangat!'));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
+
+          // At the end of the page the plantation spans the screen at its
+          // own proportions, on the bottom edge, below the banner and never
+          // over it.
+          final page = _scrollToEnd(tester);
+          await tester.pumpAndSettle();
+          final plantation = tester.getRect(_plantation);
+          expect(plantation.width, viewport.width);
+          expect(
+            plantation.height,
+            closeTo(
+              viewport.width / HomeArtwork.plantationPixels.aspectRatio,
+              0.5,
+            ),
+          );
+          expect(plantation.bottom, closeTo(viewport.height, 0.5));
+          final contentEnd =
+              tester.getRect(find.byType(HomeMotivationBanner)).bottom + 24;
+          expect(plantation.top, greaterThanOrEqualTo(contentEnd - 0.01));
+          // When the page scrolls, it follows the content directly: it never
+          // adds more scrolling than its own height.
+          if (page.maxScrollExtent > 0) {
+            expect(plantation.top, closeTo(contentEnd, 0.01));
+          }
+          // Tall screens fit it all without scrolling.
+          if (scale == 1 && viewport.height >= 932) {
+            expect(page.maxScrollExtent, 0);
+          }
+          await _capturePreview(
+            tester,
+            'home_${viewport.width.toInt()}x${viewport.height.toInt()}'
+            '@${scale}_end',
+          );
         },
       );
     }
+  }
+
+  testWidgets('the plantation is decoration only', (tester) async {
+    final harness = await _pumpHome(tester);
+    expect(_plantation, findsOneWidget);
+    expect(tester.widget<Image>(_plantation).excludeFromSemantics, isTrue);
+    final ignore = find.ancestor(
+      of: _plantation,
+      matching: find.byType(IgnorePointer),
+    );
+    expect(tester.widget<IgnorePointer>(ignore.first).ignoring, isTrue);
+
+    // Pulling down on it still refreshes, like anywhere else on the page.
+    await tester.drag(_plantation, const Offset(0, 400), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(harness.dashboard.loads, 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final device in [
+    // Three-button navigation on a short phone.
+    (name: 'buttons', width: 360.0, height: 640.0, top: 24.0, bottom: 48.0),
+    // Gesture navigation, the size of a POCO F4 GT.
+    (name: 'gestures', width: 393.0, height: 873.0, top: 33.0, bottom: 24.0),
+  ]) {
+    testWidgets(
+      'the plantation runs under the navigation bar, the content clears it '
+      '(${device.name})',
+      (tester) async {
+        const pixelRatio = bool.fromEnvironment('HOME_PREVIEW') ? 2.0 : 1.0;
+        tester.view.padding = FakeViewPadding(
+          top: device.top * pixelRatio,
+          bottom: device.bottom * pixelRatio,
+        );
+        addTearDown(tester.view.resetPadding);
+        await _pumpHome(tester, width: device.width, height: device.height);
+        await _capturePreview(tester, 'home_insets_${device.name}');
+
+        expect(
+          tester.getRect(find.byTooltip('Keluar')).top,
+          greaterThanOrEqualTo(device.top),
+        );
+        _scrollToEnd(tester);
+        await tester.pumpAndSettle();
+        final plantation = tester.getRect(_plantation);
+        expect(plantation.bottom, closeTo(device.height, 0.5));
+        expect(
+          tester.getRect(find.byType(HomeMotivationBanner)).bottom,
+          lessThanOrEqualTo(device.height - device.bottom),
+        );
+        await _capturePreview(tester, 'home_insets_${device.name}_end');
+      },
+    );
   }
 
   testWidgets(
@@ -674,14 +974,236 @@ void main() {
     });
   }
 
-  testWidgets('narrow width stacks the menu as single-column tiles', (
+  group('compact composition on narrow phones', () {
+    const longUser = UserModel(
+      id: 7,
+      name: 'Nadhira Amalia Putri dengan Nama yang Panjang',
+      role: 'intern',
+      intern: InternModel(
+        id: 2,
+        nim: '8005312',
+        status: 'active',
+        division: 'Bagian Optimalisasi dan Pengembangan Operasional Regional',
+        program: 'Program Magang',
+      ),
+    );
+
+    for (final screen in [
+      (width: 320.0, height: 568.0, compact: true),
+      (width: 320.0, height: 640.0, compact: true),
+      (width: 360.0, height: 640.0, compact: false),
+      (width: 393.0, height: 852.0, compact: false),
+    ]) {
+      for (final (label, user) in [('normal', _user), ('long', longUser)]) {
+        testWidgets(
+          '${screen.width.toInt()}x${screen.height.toInt()} $label: avatar '
+          'beside the details, times side by side, three cards across',
+          (tester) async {
+            await _pumpHome(
+              tester,
+              width: screen.width,
+              height: screen.height,
+              user: user,
+            );
+            final card = find.byType(HomeOverviewCard);
+
+            // The avatar: a step smaller only on compact Home.
+            final avatar = tester.getRect(
+              find
+                  .ancestor(
+                    of: find.descendant(
+                      of: card,
+                      matching: find.byIcon(Icons.person),
+                    ),
+                    matching: find.byType(Container),
+                  )
+                  .first,
+            );
+            expect(avatar.width, screen.compact ? 56 : 72);
+            final name = tester.getRect(find.text(user.name));
+            expect(name.left, greaterThan(avatar.right));
+            expect(name.top, lessThan(avatar.bottom));
+
+            final checkIn = tester.getRect(find.text('Check In'));
+            final checkOut = tester.getRect(find.text('Check Out'));
+            // One row: they overlap vertically (the test font may wrap a
+            // label, so their tops need not match).
+            expect(checkOut.top, lessThan(checkIn.bottom));
+            expect(checkOut.bottom, greaterThan(checkIn.top));
+            expect(checkOut.left, greaterThan(checkIn.right));
+
+            final menu = [
+              for (final title in ['Profil', 'Absensi', 'Izin'])
+                _menuRect(tester, title),
+            ];
+            for (final rect in menu) {
+              expect(rect.top, menu.first.top);
+              expect(rect.height, menu.first.height);
+            }
+            expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+
+            // The menu titles are never cut short (only measurable with real
+            // glyph widths).
+            if (Platform.environment['HOME_PREVIEW_FONT'] != null) {
+              for (final text in ['Profil', 'Absensi', 'Izin']) {
+                expect(
+                  tester
+                      .renderObject<RenderParagraph>(find.text(text))
+                      .didExceedMaxLines,
+                  isFalse,
+                  reason: text,
+                );
+              }
+            }
+            expect(tester.takeException(), isNull);
+
+            final preview =
+                'home_${screen.width.toInt()}x${screen.height.toInt()}'
+                '_$label';
+            await _capturePreview(tester, preview);
+            _scrollToEnd(tester);
+            await tester.pumpAndSettle();
+            await _capturePreview(tester, '${preview}_end');
+          },
+        );
+      }
+    }
+
+    for (final (width, scale) in [(320.0, 1.3), (393.0, 2.0)]) {
+      testWidgets(
+        'large text at ${width}dp falls back to one column of tiles',
+        (tester) async {
+          await _pumpHome(tester, width: width, textScale: scale);
+          final profile = _menuRect(tester, 'Profil');
+          final attendance = _menuRect(tester, 'Absensi');
+          expect(attendance.left, profile.left);
+          expect(attendance.width, profile.width);
+          expect(attendance.top, greaterThan(profile.bottom));
+          // Each tile ends in a chevron, so it reads as one action.
+          expect(find.byIcon(Icons.chevron_right_rounded), findsNWidgets(3));
+          await tester.ensureVisible(find.text('Izin'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Izin'));
+          await tester.pumpAndSettle();
+          expect(find.text('Destination ${RoutePaths.leave}'), findsOneWidget);
+        },
+      );
+    }
+
+    for (final screen in [
+      (width: 320.0, scale: 1.0),
+      (width: 320.0, scale: 2.0),
+      (width: 360.0, scale: 1.0),
+      (width: 393.0, scale: 1.0),
+      (width: 393.0, scale: 2.0),
+    ]) {
+      testWidgets(
+        'a long name and division keep to two lines each, ending in an '
+        'ellipsis (${screen.width.toInt()}dp, text scale ${screen.scale})',
+        (tester) async {
+          await _pumpHome(
+            tester,
+            width: screen.width,
+            textScale: screen.scale,
+            user: longUser,
+          );
+          final card = find.byType(HomeOverviewCard);
+          final texts = [
+            longUser.name,
+            'NIM: ${longUser.intern!.nim}',
+            longUser.intern!.division!,
+            longUser.intern!.program!,
+          ];
+          for (final text in texts) {
+            final finder = find.descendant(of: card, matching: find.text(text));
+            final paragraph = tester.widget<Text>(finder);
+            expect(paragraph.maxLines, 2, reason: text);
+            expect(paragraph.overflow, TextOverflow.ellipsis, reason: text);
+            // Whatever the font, no more than two lines are laid out.
+            final render = tester.renderObject<RenderParagraph>(finder);
+            final lineHeight =
+                render.text.style!.fontSize! *
+                (render.text.style!.height ?? 1.3);
+            expect(
+              render.size.height,
+              lessThanOrEqualTo(2 * lineHeight * screen.scale + 1),
+              reason: text,
+            );
+          }
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
+    testWidgets('compact menu cards still navigate', (tester) async {
+      await _pumpHome(tester, width: 320, height: 568);
+      await tester.ensureVisible(find.text('Absensi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Absensi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Destination ${RoutePaths.attendance}'), findsOneWidget);
+    });
+  });
+
+  testWidgets('menu cards show their picture and title only', (tester) async {
+    await _pumpHome(tester);
+    for (final description in [
+      'Lihat dan kelola informasi profil Anda',
+      'Lakukan absensi kehadiran harian',
+      'Ajukan izin, sakit, atau pulang cepat',
+    ]) {
+      expect(find.text(description), findsNothing);
+    }
+    // Each title sits centred under its picture.
+    for (final title in ['Profil', 'Absensi', 'Izin']) {
+      final card = _menuRect(tester, title);
+      expect(
+        tester.getCenter(find.text(title)).dx,
+        closeTo(card.center.dx, 0.5),
+      );
+    }
+  });
+
+  testWidgets("check-in and check-out icons wear the calendar's disc", (
     tester,
   ) async {
-    await _pumpHome(tester, width: 320);
-    final profile = _menuRect(tester, 'Profil');
-    final attendance = _menuRect(tester, 'Absensi');
-    expect(attendance.left, profile.left);
-    expect(attendance.top, greaterThan(profile.bottom));
+    final harness = await _pumpHome(tester);
+    final card = find.byType(HomeOverviewCard);
+    Finder icon(IconData glyph) =>
+        find.descendant(of: card, matching: find.byIcon(glyph));
+    CircleAvatar disc(IconData glyph) => tester.widget<CircleAvatar>(
+      find.ancestor(of: icon(glyph), matching: find.byType(CircleAvatar)),
+    );
+    const calendar = Icons.calendar_month_outlined;
+
+    for (final glyph in [Icons.login_rounded, Icons.logout_rounded]) {
+      // The same soft, see-through disc and light glyph as the calendar.
+      expect(disc(glyph).backgroundColor, disc(calendar).backgroundColor);
+      expect(
+        tester.widget<Icon>(icon(glyph)).color,
+        tester.widget<Icon>(icon(calendar)).color,
+      );
+      // Information, not a control: nothing to press, and pressing it does
+      // nothing.
+      for (final control in [InkWell, IconButton, ButtonStyleButton]) {
+        expect(
+          find.ancestor(of: icon(glyph), matching: find.byType(control)),
+          findsNothing,
+        );
+      }
+      await tester.tap(icon(glyph), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(
+        harness.router.routerDelegate.currentConfiguration.uri.path,
+        RoutePaths.home,
+      );
+    }
+    // Sized to the two lines of time and label beside it, so larger than the
+    // calendar's.
+    expect(
+      disc(Icons.login_rounded).radius,
+      greaterThan(disc(calendar).radius!),
+    );
   });
 
   testWidgets('check-out mirrors check-in with its icon trailing', (
@@ -706,4 +1228,212 @@ void main() {
       greaterThan(tester.getRect(find.text('--:--')).right),
     );
   });
+
+  testWidgets('keeps the system bars clear, like the launch screen', (
+    tester,
+  ) async {
+    await _pumpHome(tester);
+    final bars = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+      find.descendant(
+        of: find.byType(HomeScreen),
+        matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+      ),
+    );
+    expect(bars.value, auraSystemBars);
+  });
+
+  group('Greeting', () {
+    // The greeting line in the header (a one-word name is on the card too).
+    Finder line(String text) =>
+        find.descendant(of: find.byType(HomeHeader), matching: find.text(text));
+    double greetingSize(WidgetTester tester, String text) =>
+        tester.widget<Text>(line(text)).style!.fontSize!;
+    RenderParagraph greeting(WidgetTester tester, String text) =>
+        tester.renderObject<RenderParagraph>(line(text));
+    // The header's own size on a screen this wide.
+    double headerSize(double screen) =>
+        ((screen - 2 * (screen < 360 ? 16 : 18)) * 0.072).clamp(22.0, 28.0);
+    final testFont = Platform.environment['HOME_PREVIEW_FONT'] == null;
+
+    testWidgets('greets by the short name; the card keeps the full one', (
+      tester,
+    ) async {
+      await _pumpHome(
+        tester,
+        user: _user.copyWith(name: 'Dr. Muhammad Al Fatih Ramadhan'),
+      );
+      expect(find.text('Selamat datang,'), findsOneWidget);
+      expect(find.text('Al Fatih'), findsOneWidget);
+      expect(find.text('Dr. Muhammad Al Fatih Ramadhan'), findsOneWidget);
+    });
+
+    testWidgets('without a usable name it greets neutrally', (tester) async {
+      await _pumpHome(tester, user: _user.copyWith(name: ' - '));
+      expect(find.text('Selamat datang!'), findsOneWidget);
+      expect(find.text('Selamat datang,'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('always greets the account signed in now', (tester) async {
+      final harness = await _pumpHome(tester);
+      expect(find.text('Nadhira'), findsOneWidget);
+
+      harness.auth.onAuthenticated(
+        _user.copyWith(id: _user.id + 1, name: 'MUHAMMAD SATRIO'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Satrio'), findsOneWidget);
+      expect(find.text('Nadhira'), findsNothing);
+    });
+
+    for (final screen in [320.0, 393.0, 430.0, 768.0]) {
+      testWidgets('a name that fits keeps the header size (${screen}dp)', (
+        tester,
+      ) async {
+        await _pumpHome(tester, width: screen);
+        expect(greetingSize(tester, 'Nadhira'), headerSize(screen));
+        expect(greeting(tester, 'Nadhira').didExceedMaxLines, isFalse);
+      });
+    }
+
+    testWidgets('a longer name shrinks to fit its line, down to 20sp', (
+      tester,
+    ) async {
+      // Too wide at the header size in the test font (every glyph a full
+      // em), narrow enough at 20sp.
+      await _pumpHome(tester, user: _user.copyWith(name: 'Kartikasari Putri'));
+      final size = greetingSize(tester, 'Kartikasari');
+      expect(greeting(tester, 'Kartikasari').didExceedMaxLines, isFalse);
+      expect(size, inInclusiveRange(20, headerSize(390)));
+      if (testFont) expect(size, lessThan(headerSize(390)));
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final screen in [320.0, 393.0]) {
+      testWidgets(
+        'a word too long even at 20sp ends in an ellipsis (${screen}dp)',
+        (tester) async {
+          const word = 'Ijatsurijatinikuntonijatsurijatinikunton';
+          await _pumpHome(
+            tester,
+            width: screen,
+            user: _user.copyWith(name: word),
+          );
+          expect(greetingSize(tester, word), 20);
+          expect(greeting(tester, word).didExceedMaxLines, isTrue);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
+    testWidgets('large system text keeps it on one line', (tester) async {
+      await _pumpHome(
+        tester,
+        width: 360,
+        textScale: 2,
+        user: _user.copyWith(name: 'Reno Kurniawan'),
+      );
+      expect(greetingSize(tester, 'Reno'), headerSize(360));
+      expect(greeting(tester, 'Reno').didExceedMaxLines, isFalse);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Pictures', () {
+    setUp(_clearImages);
+    tearDown(_clearImages);
+
+    for (final (width, textScale) in [
+      (320.0, 1.0),
+      (390.0, 1.0),
+      (430.0, 2.0),
+      (768.0, 1.0),
+    ]) {
+      testWidgets('prepared during startup, all show in the first frame '
+          '(${width}dp, text x$textScale)', (tester) async {
+        await _prepareArtwork(tester, width: width);
+        await _pumpHome(
+          tester,
+          width: width,
+          textScale: textScale,
+          settle: false,
+        );
+
+        final pictures = tester.widgetList<RawImage>(_pictures).toList();
+        // The building twice (tinted, and its sign), two clouds, the logo,
+        // three menu pictures and the plantation.
+        expect(pictures, hasLength(9));
+        for (final picture in pictures) {
+          expect(picture.image, isNotNull);
+        }
+        // Already decoded, so nothing fades in.
+        expect(_fades, findsNothing);
+      });
+    }
+
+    testWidgets('a picture still loading when Home opens fades in', (
+      tester,
+    ) async {
+      await _pumpHome(tester, settle: false);
+      expect(_fades, findsNWidgets(9));
+      for (final fade in tester.widgetList<AnimatedOpacity>(_fades)) {
+        expect(fade.opacity, 0);
+      }
+
+      await tester.runAsync(
+        () => HomeArtwork.precache(tester.element(find.byType(HomeHeader))),
+      );
+      await tester.pump();
+      for (final fade in tester.widgetList<AnimatedOpacity>(_fades)) {
+        expect(fade.opacity, 1);
+      }
+      await tester.pumpAndSettle();
+      for (final picture in tester.widgetList<RawImage>(_pictures)) {
+        expect(picture.image, isNotNull);
+      }
+    });
+  });
+}
+
+/// The plantation along the bottom of Home.
+final _plantation = _asset('assets/images/home/plantation.png');
+
+/// Scrolls Home to the end of its page, returning the page's position.
+ScrollPosition _scrollToEnd(WidgetTester tester) {
+  final position = tester
+      .state<ScrollableState>(find.byType(Scrollable).first)
+      .position;
+  position.jumpTo(position.maxScrollExtent);
+  return position;
+}
+
+/// Home's bundled pictures, as painted.
+final _pictures = find.descendant(
+  of: find.byType(HomeScreen),
+  matching: find.byType(RawImage),
+);
+
+/// Fade-ins wrapped around Home's pictures.
+final _fades = find.descendant(
+  of: find.byType(Image),
+  matching: find.byType(AnimatedOpacity),
+);
+
+void _clearImages() => imageCache
+  ..clear()
+  ..clearLiveImages();
+
+/// Decodes Home's pictures as startup does, for a screen [width] wide, before
+/// Home is shown.
+Future<void> _prepareArtwork(
+  WidgetTester tester, {
+  required double width,
+}) async {
+  const pixelRatio = bool.fromEnvironment('HOME_PREVIEW') ? 2.0 : 1.0;
+  tester.view.physicalSize = Size(width * pixelRatio, 1000 * pixelRatio);
+  tester.view.devicePixelRatio = pixelRatio;
+  const screen = ValueKey('startup');
+  await tester.pumpWidget(const MaterialApp(home: SizedBox(key: screen)));
+  final context = tester.element(find.byKey(screen));
+  await tester.runAsync(() => HomeArtwork.precache(context));
 }

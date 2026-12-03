@@ -15,56 +15,9 @@ import '../../../auth/data/models/user_model.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../../auth/presentation/providers/auth_state.dart';
 import '../providers/avatar_notifier.dart';
+import '../widgets/profile_section.dart';
 
-/// The AURA navy of the app bar, the name and the section titles.
-const _navy = Color(0xFF0B2559);
-
-/// The small accent bar before each section title.
-const _gold = Color(0xFFF2C94C);
-const _pastelBlue = Color(0xFFE3EEFF);
 const _pastelBlueBorder = Color(0xFFD3E2F8);
-
-// The white card surface of the other redesigned AURA pages.
-const _cardRadius = 20.0;
-const _cardShadow = BoxShadow(
-  color: Color(0x100E3555),
-  blurRadius: 12,
-  offset: Offset(0, 5),
-);
-
-/// The icon tiles of the contact and menu rows.
-const _tileSize = 48.0;
-const _tileGap = 16.0;
-const _rowInset = 16.0;
-
-/// Between the profile card and the sections that follow it.
-const _sectionGap = 20.0;
-
-/// Between a section's title row, 48dp tall for its edit button's tap
-/// target, and its card.
-const _titleGap = 6.0;
-
-// Zero letter spacing overrides the inherited M3 body tracking, as on Home.
-const _sectionTitleStyle = TextStyle(
-  color: _navy,
-  fontSize: 18,
-  fontWeight: FontWeight.w700,
-  height: 1.25,
-  letterSpacing: 0,
-);
-const _labelStyle = TextStyle(
-  color: AuraForm.bodyMuted,
-  fontSize: 13,
-  height: 1.3,
-  letterSpacing: 0,
-);
-const _valueStyle = TextStyle(
-  color: AuraForm.heading,
-  fontSize: 16,
-  fontWeight: FontWeight.w600,
-  height: 1.35,
-  letterSpacing: 0,
-);
 
 /// The intern's profile home.
 ///
@@ -86,7 +39,7 @@ class ProfileScreen extends ConsumerWidget {
 
     return AuraPageScaffold(
       title: 'Profil',
-      foregroundColor: _navy,
+      foregroundColor: profileNavy,
       centerTitle: true,
       body: user == null
           ? const Center(child: CircularProgressIndicator())
@@ -96,9 +49,9 @@ class ProfileScreen extends ConsumerWidget {
                 padding: EdgeInsets.fromLTRB(horizontal, 8, horizontal, 28),
                 children: [
                   _ProfileHeader(user: user),
-                  const SizedBox(height: _sectionGap),
+                  const SizedBox(height: profileSectionGap),
                   _ContactSection(user: user),
-                  const SizedBox(height: _sectionGap),
+                  const SizedBox(height: profileSectionGap),
                   _MenuSection(user: user),
                 ],
               ),
@@ -107,54 +60,70 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
-/// A white, rounded, softly shadowed card. Its surface clips [child], so ink
-/// splashes and the profile card's waves follow the rounded corners.
-class _WhiteCard extends StatelessWidget {
-  const _WhiteCard({required this.child});
-
-  final Widget child;
-
-  static final _borderRadius = BorderRadius.circular(_cardRadius);
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: _borderRadius,
-        boxShadow: const [_cardShadow],
-      ),
-      child: Material(
-        color: Colors.white,
-        borderRadius: _borderRadius,
-        clipBehavior: Clip.antiAlias,
-        child: child,
-      ),
-    );
-  }
-}
-
 /// The profile card: the photo with its camera button, the name and the NIM
 /// pill, over soft waves in the bottom-right corner.
+/// The profile card's sizes: normal, or a step smaller on narrow phones.
+typedef _HeaderSizes = ({
+  EdgeInsets padding,
+  double avatar,
+  double avatarGap,
+  TextStyle name,
+  double nameGap,
+  EdgeInsets pillPadding,
+  TextStyle pill,
+});
+
 class _ProfileHeader extends ConsumerWidget {
   const _ProfileHeader({required this.user});
 
   final UserModel user;
 
-  static const _avatarGap = 18.0;
-  static const _nameStyle = TextStyle(
-    color: _navy,
-    fontSize: 22,
-    fontWeight: FontWeight.w700,
-    height: 1.2,
-    letterSpacing: 0,
+  /// Narrower cards than this (phones under ~356dp) take the compact sizes,
+  /// so the name and NIM still fit beside the photo.
+  static const _compactBelow = 280.0;
+
+  static const _normal = (
+    padding: EdgeInsets.fromLTRB(18, 20, 18, 24),
+    avatar: _Avatar.normalSize,
+    avatarGap: 18.0,
+    name: TextStyle(
+      color: profileNavy,
+      fontSize: 22,
+      fontWeight: FontWeight.w700,
+      height: 1.2,
+      letterSpacing: 0,
+    ),
+    nameGap: 10.0,
+    pillPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+    pill: TextStyle(
+      color: profileNavy,
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+      height: 1.3,
+      letterSpacing: 0,
+    ),
   );
-  static const _pillPadding = EdgeInsets.symmetric(horizontal: 14, vertical: 6);
-  static const _pillStyle = TextStyle(
-    color: _navy,
-    fontSize: 14,
-    fontWeight: FontWeight.w600,
-    height: 1.3,
-    letterSpacing: 0,
+
+  static const _compact = (
+    padding: EdgeInsets.fromLTRB(16, 18, 16, 20),
+    avatar: 72.0,
+    avatarGap: 14.0,
+    name: TextStyle(
+      color: profileNavy,
+      fontSize: 19,
+      fontWeight: FontWeight.w700,
+      height: 1.2,
+      letterSpacing: 0,
+    ),
+    nameGap: 8.0,
+    pillPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+    pill: TextStyle(
+      color: profileNavy,
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      height: 1.3,
+      letterSpacing: 0,
+    ),
   );
 
   @override
@@ -162,65 +131,75 @@ class _ProfileHeader extends ConsumerWidget {
     final nim = user.intern?.nim;
     final isBusy = ref.watch(avatarProvider).isLoading;
     final avatarUrl = ref.watch(appEnvProvider).resolveAssetUrl(user.avatarUrl);
-    final avatar = _Avatar(
-      avatarUrl: avatarUrl,
-      isBusy: isBusy,
-      onEditPhoto: () => _showPhotoOptions(context, ref),
-    );
 
-    return _WhiteCard(
+    return ProfileCard(
       child: Stack(
         children: [
           const Positioned.fill(
             child: CustomPaint(painter: _CardWavePainter()),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 20, 18, 24),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final identity = _identity(nim);
-                // Beside the photo, as in the reference, while the NIM pill
-                // and every word of the name fit there; under it otherwise.
-                final besideWidth =
-                    constraints.maxWidth - _Avatar.size - _avatarGap;
-                if (besideWidth >= _identityWidth(context, nim)) {
-                  return Row(
-                    children: [
-                      avatar,
-                      const SizedBox(width: _avatarGap),
-                      Expanded(child: identity),
-                    ],
-                  );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [avatar, const SizedBox(height: 16), identity],
-                );
-              },
-            ),
+          LayoutBuilder(
+            builder: (context, outer) {
+              final sizes =
+                  outer.maxWidth - _normal.padding.horizontal < _compactBelow
+                  ? _compact
+                  : _normal;
+              final avatar = _Avatar(
+                avatarUrl: avatarUrl,
+                isBusy: isBusy,
+                size: sizes.avatar,
+                onEditPhoto: () => _showPhotoOptions(context, ref),
+              );
+              return Padding(
+                padding: sizes.padding,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final identity = _identity(nim, sizes);
+                    // Beside the photo, as in the reference, while the NIM
+                    // pill and every word of the name fit there; under it
+                    // otherwise (large text).
+                    final besideWidth =
+                        constraints.maxWidth - sizes.avatar - sizes.avatarGap;
+                    if (besideWidth >= _identityWidth(context, nim, sizes)) {
+                      return Row(
+                        children: [
+                          avatar,
+                          SizedBox(width: sizes.avatarGap),
+                          Expanded(child: identity),
+                        ],
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [avatar, const SizedBox(height: 16), identity],
+                    );
+                  },
+                ),
+              );
+            },
           ),
         ],
       ),
     );
   }
 
-  Widget _identity(String? nim) {
+  Widget _identity(String? nim, _HeaderSizes sizes) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(user.name, style: _nameStyle),
+        Text(user.name, style: sizes.name),
         if (nim != null) ...[
-          const SizedBox(height: 10),
+          SizedBox(height: sizes.nameGap),
           DecoratedBox(
             // A pill on one line; a rounded box if large text wraps it.
             decoration: const BoxDecoration(
-              color: _pastelBlue,
+              color: profilePastelBlue,
               borderRadius: BorderRadius.all(Radius.circular(16)),
             ),
             child: Padding(
-              padding: _pillPadding,
-              child: Text('$nim (NIM)', style: _pillStyle),
+              padding: sizes.pillPadding,
+              child: Text('$nim (NIM)', style: sizes.pill),
             ),
           ),
         ],
@@ -230,15 +209,15 @@ class _ProfileHeader extends ConsumerWidget {
 
   /// The narrowest width that keeps the NIM pill on one line and no word of
   /// the name broken.
-  double _identityWidth(BuildContext context, String? nim) {
+  double _identityWidth(BuildContext context, String? nim, _HeaderSizes sizes) {
     final widestWord = user.name
         .split(RegExp(r'\s+'))
-        .map((word) => AuraForm.textSize(context, word, _nameStyle).width)
+        .map((word) => AuraForm.textSize(context, word, sizes.name).width)
         .fold(0.0, math.max);
     final pill = nim == null
         ? 0.0
-        : AuraForm.textSize(context, '$nim (NIM)', _pillStyle).width +
-              _pillPadding.horizontal;
+        : AuraForm.textSize(context, '$nim (NIM)', sizes.pill).width +
+              sizes.pillPadding.horizontal;
     return math.max(widestWord, pill);
   }
 
@@ -362,13 +341,15 @@ class _Avatar extends StatelessWidget {
     required this.avatarUrl,
     required this.isBusy,
     required this.onEditPhoto,
+    this.size = _Avatar.normalSize,
   });
 
   final String? avatarUrl;
   final bool isBusy;
   final VoidCallback onEditPhoto;
+  final double size;
 
-  static const size = 88.0;
+  static const normalSize = 88.0;
   static const _ringWidth = 3.0;
   static const _ringGap = 3.0;
   static const _placeholder = Color(0xFF5E7787);
@@ -410,11 +391,12 @@ class _Avatar extends StatelessWidget {
                     padding: const EdgeInsets.all(_ringGap),
                     child: CircleAvatar(
                       radius: size / 2 - inset,
-                      backgroundColor: _pastelBlue,
+                      backgroundColor: profilePastelBlue,
                       foregroundColor: _placeholder,
                       backgroundImage: url == null ? null : NetworkImage(url),
                       child: url == null
-                          ? const Icon(Icons.person, size: 48)
+                          // 48dp at the normal size, in proportion.
+                          ? Icon(Icons.person, size: size * 48 / normalSize)
                           : null,
                     ),
                   ),
@@ -429,7 +411,7 @@ class _Avatar extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: _navy.withValues(alpha: 0.45),
+                    color: profileNavy.withValues(alpha: 0.45),
                   ),
                   child: const Center(
                     child: SizedBox(
@@ -452,7 +434,7 @@ class _Avatar extends StatelessWidget {
               button: true,
               label: 'Ubah foto profil',
               child: Material(
-                color: _navy,
+                color: profileNavy,
                 shape: const CircleBorder(
                   side: BorderSide(color: Colors.white, width: 2.5),
                 ),
@@ -603,83 +585,6 @@ class _CardWavePainter extends CustomPainter {
   bool shouldRepaint(_CardWavePainter oldDelegate) => false;
 }
 
-/// A section title after a small gold bar, with an optional [action] on the
-/// right.
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, this.action});
-
-  final String title;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 4,
-          height: 22,
-          decoration: const BoxDecoration(
-            color: _gold,
-            borderRadius: BorderRadius.all(Radius.circular(2)),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(child: Text(title, style: _sectionTitleStyle)),
-        if (action != null) ...[const SizedBox(width: 12), action!],
-      ],
-    );
-  }
-}
-
-/// A row's icon on its tinted rounded square.
-class _IconTile extends StatelessWidget {
-  const _IconTile({
-    required this.icon,
-    required this.tint,
-    required this.color,
-  });
-
-  final IconData icon;
-  final Color tint;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox.square(
-      dimension: _tileSize,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: tint,
-          borderRadius: const BorderRadius.all(Radius.circular(14)),
-        ),
-        child: Icon(icon, size: 24, color: color),
-      ),
-    );
-  }
-}
-
-/// Hairline between two rows, starting where their text starts.
-class _RowDivider extends StatelessWidget {
-  const _RowDivider({this.end = 0});
-
-  final double end;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsetsDirectional.only(
-        start: _rowInset + _tileSize + _tileGap,
-        end: end,
-      ),
-      child: const Divider(
-        height: 1,
-        thickness: 1,
-        color: AuraForm.fieldBorder,
-      ),
-    );
-  }
-}
-
 class _ContactSection extends StatelessWidget {
   const _ContactSection({required this.user});
 
@@ -690,14 +595,14 @@ class _ContactSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _SectionHeader(
+        ProfileSectionHeader(
           title: 'Informasi Kontak',
           action: IconButton(
             tooltip: 'Ubah kontak',
             onPressed: () => context.pushNamed(RouteNames.profileContact),
             style: IconButton.styleFrom(
-              backgroundColor: _pastelBlue,
-              foregroundColor: _navy,
+              backgroundColor: profilePastelBlue,
+              foregroundColor: profileNavy,
               fixedSize: const Size.square(44),
               side: const BorderSide(color: _pastelBlueBorder),
               shape: RoundedRectangleBorder(
@@ -707,15 +612,15 @@ class _ContactSection extends StatelessWidget {
             icon: const Icon(Icons.edit_outlined, size: 22),
           ),
         ),
-        const SizedBox(height: _titleGap),
-        _WhiteCard(
+        const SizedBox(height: profileTitleGap),
+        ProfileCard(
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 18),
             child: Column(
               children: [
-                _ContactRow(
+                ProfileInfoRow(
                   icon: Icons.mail_outline,
-                  tint: _pastelBlue,
+                  tint: profilePastelBlue,
                   color: const Color(0xFF3D72C9),
                   label: 'Email',
                   value: user.email ?? '-',
@@ -724,9 +629,9 @@ class _ContactSection extends StatelessWidget {
                 ),
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 16),
-                  child: _RowDivider(end: _rowInset),
+                  child: ProfileRowDivider(end: profileRowInset),
                 ),
-                _ContactRow(
+                ProfileInfoRow(
                   icon: Icons.call_outlined,
                   tint: const Color(0xFFE3F4DC),
                   color: const Color(0xFF2E7D1E),
@@ -738,56 +643,6 @@ class _ContactSection extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// A contact's icon tile beside its label and value, read as one by screen
-/// readers.
-class _ContactRow extends StatelessWidget {
-  const _ContactRow({
-    required this.icon,
-    required this.tint,
-    required this.color,
-    required this.label,
-    required this.value,
-    this.breakAfterAt = false,
-  });
-
-  final IconData icon;
-  final Color tint;
-  final Color color;
-  final String label;
-  final String value;
-
-  /// Whether a long [value] may wrap after its "@", as an address too wide
-  /// for one line would otherwise break mid-word. Display only: screen
-  /// readers still get [value] as is.
-  final bool breakAfterAt;
-
-  @override
-  Widget build(BuildContext context) {
-    final shown = breakAfterAt ? value.replaceFirst('@', '@​') : value;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: _rowInset),
-      child: Row(
-        children: [
-          _IconTile(icon: icon, tint: tint, color: color),
-          const SizedBox(width: _tileGap),
-          Expanded(
-            child: MergeSemantics(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: _labelStyle),
-                  const SizedBox(height: 3),
-                  Text(shown, style: _valueStyle, semanticsLabel: value),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -811,22 +666,22 @@ class _MenuSection extends ConsumerWidget {
           constraints: const BoxConstraints(
             minHeight: kMinInteractiveDimension,
           ),
-          child: const _SectionHeader(title: 'Menu'),
+          child: const ProfileSectionHeader(title: 'Menu'),
         ),
-        const SizedBox(height: _titleGap),
-        _WhiteCard(
+        const SizedBox(height: profileTitleGap),
+        ProfileCard(
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Column(
               children: [
                 _MenuTile(
                   icon: Icons.description_outlined,
-                  tint: _pastelBlue,
+                  tint: profilePastelBlue,
                   iconColor: const Color(0xFF3D72C9),
                   title: 'Informasi Magang',
                   onTap: () => context.pushNamed(RouteNames.profileInternship),
                 ),
-                const _RowDivider(end: _rowInset),
+                const ProfileRowDivider(end: profileRowInset),
                 _MenuTile(
                   icon: Icons.lock_outline,
                   tint: const Color(0xFFFFF1D6),
@@ -834,7 +689,7 @@ class _MenuSection extends ConsumerWidget {
                   title: 'Ganti Password',
                   onTap: () => context.pushNamed(RouteNames.profilePassword),
                 ),
-                const _RowDivider(end: _rowInset),
+                const ProfileRowDivider(end: profileRowInset),
                 _MenuTile(
                   icon: Icons.logout,
                   tint: const Color(0xFFFDE3E3),
@@ -901,17 +756,17 @@ class _MenuTile extends StatelessWidget {
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(
-          horizontal: _rowInset,
+          horizontal: profileRowInset,
           vertical: 12,
         ),
         child: Row(
           children: [
-            _IconTile(icon: icon, tint: tint, color: iconColor),
-            const SizedBox(width: _tileGap),
+            ProfileIconTile(icon: icon, tint: tint, color: iconColor),
+            const SizedBox(width: profileTileGap),
             Expanded(
               child: Text(
                 title,
-                style: _valueStyle.copyWith(color: titleColor),
+                style: profileValueStyle.copyWith(color: titleColor),
               ),
             ),
             const SizedBox(width: 8),

@@ -2,6 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../../shared/utils/person_name.dart';
+import '../../../../shared/widgets/aura_form.dart';
+import 'home_artwork.dart';
+
 class HomeHeader extends StatelessWidget {
   const HomeHeader({
     required this.name,
@@ -10,17 +14,18 @@ class HomeHeader extends StatelessWidget {
     super.key,
   });
 
+  /// The signed-in user's full name, greeted by its short form
+  /// ([greetingName]).
   final String name;
   final VoidCallback onLogout;
 
   /// Page gutter, so the backdrop can bleed to the screen edge.
   final double gutter;
 
-  static const _logoAspect = 480 / 251;
+  static final _logoAspect = HomeArtwork.logoPixels.aspectRatio;
 
-  /// Source artwork is 1952×730; keep its proportions exactly.
-  static const _buildingSourceWidth = 1952;
-  static const _buildingAspect = _buildingSourceWidth / 730;
+  /// Keep the artwork's proportions exactly.
+  static final _buildingAspect = HomeArtwork.buildingPixels.aspectRatio;
 
   /// Share of the building's height tucked under the overview card: only the
   /// lawn edge, so the trees and entrance stay visible above it.
@@ -30,20 +35,19 @@ class HomeHeader extends StatelessWidget {
   static const _logoRowHeight = kMinInteractiveDimension;
 
   /// Share of the artwork's height above the roofline that is empty canvas
-  /// (first visible row is 116 of 730). It may slide under the logo row.
+  /// (first visible row is 116 of the original's 730). It may slide under the
+  /// logo row.
   static const _emptyTopShare = 116 / 730;
 
   /// Clearance between the logo row and the roofline.
   static const _buildingClearance = 6.0;
 
-  static const _cloudAsset = 'assets/images/home/cloud.png';
+  /// Keep the cloud artwork's proportions exactly.
+  static final _cloudAspect = HomeArtwork.cloudPixels.aspectRatio;
 
-  /// Cloud artwork is 1774×887; keep its proportions exactly.
-  static const _cloudSourceWidth = 1774;
-  static const _cloudAspect = _cloudSourceWidth / 887;
-
-  /// Centre of the visible cloud (rows 219–768 of 887) as a share of the
-  /// canvas height; clouds are placed by it, not by the transparent canvas.
+  /// Centre of the visible cloud (rows 219–768 of the original's 887) as a
+  /// share of the canvas height; clouds are placed by it, not by the
+  /// transparent canvas.
   static const _cloudCenterShare = (219 + 768) / 2 / 887;
 
   /// Light sky blue shared by the haze and the building's atmospheric tint.
@@ -53,9 +57,10 @@ class HomeHeader extends StatelessWidget {
   /// its saturation, so the scene recedes into the light-blue atmosphere.
   static final _atmosphere = _tint(_sky, amount: 0.3, desaturate: 0.15);
 
-  /// Soft band over the sign panel (source pixels 1268–1648 × 188–404 of
-  /// 1952×730). Its feathered edges fall on the panel's white interior, where
-  /// tinted and original pixels barely differ, so no seam shows.
+  /// Soft band over the sign panel (pixels 1268–1648 × 188–404 of the
+  /// 1952×730 original). Its feathered edges fall on the panel's white
+  /// interior, where tinted and original pixels barely differ, so no seam
+  /// shows.
   static const _signColumns = LinearGradient(
     colors: [_clear, _solid, _solid, _clear],
     stops: [1268 / 1952, 1300 / 1952, 1630 / 1952, 1648 / 1952],
@@ -76,17 +81,17 @@ class HomeHeader extends StatelessWidget {
     final screen = MediaQuery.sizeOf(context);
     final usableHeight = screen.height - MediaQuery.paddingOf(context).vertical;
     final roominess = ((usableHeight - 600) / 260).clamp(0.0, 1.0);
+    final artwork = HomeArtwork.of(context);
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final ratio = MediaQuery.devicePixelRatioOf(context);
-        final logoHeight = (width * 0.12).clamp(38.0, 48.0);
+        final logoHeight = HomeArtwork.logoHeight(width);
         final logoWidth = logoHeight * _logoAspect;
         // Distance to the screen edge: the gutter on phones, more on tablets
         // where the content column is centred.
         final bleed = math.max(gutter, (screen.width - width) / 2);
-        final buildingWidth = ((width + gutter) * 0.9).clamp(240.0, 460.0);
+        final buildingWidth = HomeArtwork.buildingWidth(width, gutter);
         final buildingHeight = buildingWidth / _buildingAspect;
         final tucked = buildingHeight * _tuckedShare;
 
@@ -100,15 +105,12 @@ class HomeHeader extends StatelessWidget {
             tucked +
             24 * roominess;
 
-        final building = Image.asset(
-          'assets/images/home/ptpn_building.png',
+        final building = Image(
+          image: artwork.building,
           fit: BoxFit.contain,
-          cacheWidth: (buildingWidth * ratio).ceil().clamp(
-            1,
-            _buildingSourceWidth,
-          ),
           excludeFromSemantics: true,
           filterQuality: FilterQuality.medium,
+          frameBuilder: HomeArtwork.fadeInLate,
         );
 
         // Clouds shrink a little on short screens. Cloud 1 floats in the logo
@@ -118,7 +120,7 @@ class HomeHeader extends StatelessWidget {
         final upperCloudWidth = math.max(
           0.0,
           math.min(
-            width * 0.26 * cloudScale,
+            HomeArtwork.cloudWidth(width) * cloudScale,
             width - logoWidth - _logoRowHeight - 16,
           ),
         );
@@ -172,7 +174,7 @@ class HomeHeader extends StatelessWidget {
                   12 * roominess -
                   upperCloudWidth / _cloudAspect * _cloudCenterShare,
               width: upperCloudWidth,
-              ratio: ratio,
+              image: artwork.cloud,
             ),
             _cloud(
               left: buildingLeft + buildingWidth * 0.34 - lowerCloudWidth / 2,
@@ -180,7 +182,7 @@ class HomeHeader extends StatelessWidget {
                   roofline -
                   lowerCloudWidth / _cloudAspect * (1 - _cloudCenterShare),
               width: lowerCloudWidth,
-              ratio: ratio,
+              image: artwork.cloud,
             ),
             // Building, anchored bottom-right so its lawn edge tucks under
             // the card.
@@ -231,13 +233,13 @@ class HomeHeader extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Image.asset(
-                        'assets/branding/aura_logo.png',
+                      Image(
+                        image: artwork.logo,
                         width: logoWidth,
                         height: logoHeight,
                         fit: BoxFit.contain,
-                        cacheWidth: (logoWidth * ratio).ceil().clamp(1, 480),
                         semanticLabel: 'AURA',
+                        frameBuilder: HomeArtwork.fadeInLate,
                       ),
                       DecoratedBox(
                         decoration: BoxDecoration(
@@ -265,30 +267,9 @@ class HomeHeader extends StatelessWidget {
                   // Keep the greeting over the faded side of the backdrop.
                   Padding(
                     padding: EdgeInsets.only(right: width * 0.28),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Selamat datang,',
-                          style: TextStyle(
-                            color: Color(0xFF505E6A),
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: const Color(0xFF123F69),
-                            fontSize: (width * 0.072).clamp(22.0, 28.0),
-                            height: 1.15,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
+                    child: _Greeting(
+                      name: greetingName(name),
+                      fontSize: (width * 0.072).clamp(22.0, 28.0),
                     ),
                   ),
                   const SizedBox(height: 22),
@@ -304,7 +285,7 @@ class HomeHeader extends StatelessWidget {
   static Widget _cloud({
     required double left,
     required double width,
-    required double ratio,
+    required ImageProvider image,
     double? top,
     double? bottom,
   }) => Positioned(
@@ -314,13 +295,13 @@ class HomeHeader extends StatelessWidget {
     width: width,
     height: width / _cloudAspect,
     child: IgnorePointer(
-      child: Image.asset(
-        _cloudAsset,
+      child: Image(
+        image: image,
         fit: BoxFit.contain,
-        cacheWidth: (width * ratio).ceil().clamp(1, _cloudSourceWidth),
         opacity: const AlwaysStoppedAnimation(0.9),
         excludeFromSemantics: true,
         filterQuality: FilterQuality.medium,
+        frameBuilder: HomeArtwork.fadeInLate,
       ),
     ),
   );
@@ -354,4 +335,89 @@ class HomeHeader extends StatelessWidget {
     shaderCallback: gradient.createShader,
     child: child,
   );
+}
+
+/// "Selamat datang," over the user's short name, or just "Selamat datang!"
+/// when there is no usable one ([name] is `null`).
+///
+/// The name keeps to one line: at the header's size ([fontSize]) when it fits
+/// the width it is given, otherwise as large as fits, down to [_minNameSize],
+/// and only past that cut short with an ellipsis.
+class _Greeting extends StatelessWidget {
+  const _Greeting({required this.name, required this.fontSize});
+
+  final String? name;
+  final double fontSize;
+
+  /// Smallest size the name shrinks to: still a clear headline, above the
+  /// card's 16sp name and the 17sp section titles.
+  static const _minNameSize = 20.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final headline = LayoutBuilder(
+      builder: (context, constraints) {
+        final text = name ?? 'Selamat datang!';
+        final style = TextStyle(
+          color: const Color(0xFF123F69),
+          fontSize: fontSize,
+          height: 1.15,
+          fontWeight: FontWeight.w800,
+        );
+        return Text(
+          text,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
+          style: style.copyWith(
+            fontSize: _fittingSize(context, text, style, constraints.maxWidth),
+          ),
+        );
+      },
+    );
+    if (name == null) return headline;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Selamat datang,',
+          style: TextStyle(
+            color: Color(0xFF505E6A),
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 2),
+        headline,
+      ],
+    );
+  }
+
+  /// The largest size, from [style]'s down to [_minNameSize], at which [text]
+  /// fits [width] on one line, at the current text scale.
+  static double _fittingSize(
+    BuildContext context,
+    String text,
+    TextStyle style,
+    double width,
+  ) {
+    var size = style.fontSize!;
+    // Text scaling need not be linear (Android 14+), so each step is checked
+    // again; it settles at once or within a step or two. Sizes are rounded
+    // down to a tenth, so the name fits with room to spare rather than to
+    // the last fraction of a pixel.
+    for (var step = 0; step < 3 && size > _minNameSize; step++) {
+      final measured = AuraForm.textSize(
+        context,
+        text,
+        style.copyWith(fontSize: size),
+      ).width;
+      if (measured <= width) break;
+      size = math.max(
+        _minNameSize,
+        (size * width / measured * 10).floorToDouble() / 10,
+      );
+    }
+    return size;
+  }
 }

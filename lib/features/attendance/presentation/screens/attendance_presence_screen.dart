@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,6 +8,7 @@ import '../../../../core/device/device_time_providers.dart';
 import '../../../../core/device/device_time_settings.dart';
 import '../../../../core/device/trusted_time_service.dart';
 import '../../../../core/location/location_result.dart';
+import '../../../../shared/theme/system_bars.dart';
 import '../../data/local/attendance_queue_entry.dart';
 import '../../data/models/attendance_models.dart';
 import '../attendance_day.dart';
@@ -539,9 +539,7 @@ class _AttendancePresenceScreenState
             fontSize: 20,
             fontWeight: FontWeight.w700,
           ),
-          systemOverlayStyle: SystemUiOverlayStyle.dark.copyWith(
-            statusBarColor: Colors.transparent,
-          ),
+          systemOverlayStyle: auraSystemBars,
         ),
         body: Column(
           children: [

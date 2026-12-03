@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../shared/theme/system_bars.dart';
 import '../widgets/login_backdrop.dart';
 import '../widgets/login_form.dart';
 import '../widgets/login_glass_card.dart';
@@ -29,9 +30,7 @@ class LoginScreen extends ConsumerWidget {
     return Theme(
       data: LoginStyle.theme,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark.copyWith(
-          statusBarColor: Colors.transparent,
-        ),
+        value: auraSystemBars,
         child: Scaffold(
           body: _LoginPage(screen: screen, safeArea: safeArea),
         ),

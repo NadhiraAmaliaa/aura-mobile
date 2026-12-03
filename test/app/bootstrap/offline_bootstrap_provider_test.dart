@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:aura_mobile/app/bootstrap/offline_bootstrap_provider.dart';
 import 'package:aura_mobile/core/error/app_exception.dart';
 import 'package:aura_mobile/core/network/api_result.dart';
@@ -56,9 +58,13 @@ class _FakeAttendanceRepository implements AttendanceRepository {
   int dashboardCalls = 0;
   int locationsCalls = 0;
 
+  /// When set, `dashboard()` waits here so an in-flight attempt is observable.
+  Completer<void>? gate;
+
   @override
   Future<ApiResult<AttendanceDashboardModel>> dashboard({String? month}) async {
     dashboardCalls++;
+    await gate?.future;
     return dashboardResult;
   }
 
@@ -316,6 +322,161 @@ void main() {
         expect(repository.locationsCalls, 0);
         expect(officeCache.offices, isEmpty);
         expect(await officeCache.isInitialized(), isTrue);
+      },
+    );
+
+    test('fetches the dashboard and the offices at the same time', () async {
+      final repository = _FakeAttendanceRepository(
+        dashboardResult: const Success(_dashboard),
+        locationsResult: const Success(_offices),
+      )..gate = Completer();
+      final officeCache = _FakeOfficeCache();
+      final container = _container(
+        repository: repository,
+        dashboardCache: _FakeDashboardCache(),
+        officeCache: officeCache,
+      );
+      final ready = container.read(offlineBootstrapProvider.future);
+      await pumpEventQueue();
+
+      // The dashboard is still on its way; the offices did not wait for it.
+      expect(repository.dashboardCalls, 1);
+      expect(repository.locationsCalls, 1);
+      expect(officeCache.initialized, isTrue);
+      expect(container.read(offlineBootstrapProvider).isLoading, isTrue);
+
+      repository.gate!.complete();
+      expect(await ready, 7);
+    });
+  });
+
+  group('Readiness (isOfflineBootstrapReady)', () {
+    test('resolves to the prepared user and is ready only for them', () async {
+      final container = _container(
+        repository: _FakeAttendanceRepository(
+          dashboardResult: const Success(_dashboard),
+          locationsResult: const Success(_offices),
+        ),
+        dashboardCache: _FakeDashboardCache(),
+        officeCache: _FakeOfficeCache(),
+      );
+
+      expect(await container.read(offlineBootstrapProvider.future), 7);
+
+      final state = container.read(offlineBootstrapProvider);
+      expect(isOfflineBootstrapReady(state, userId: 7), isTrue);
+      expect(isOfflineBootstrapReady(state, userId: 8), isFalse);
+    });
+
+    test('a signed-out result never counts as ready for a session', () async {
+      final container = _container(
+        repository: _FakeAttendanceRepository(
+          dashboardResult: Failure(const NetworkException()),
+          locationsResult: Failure(const NetworkException()),
+        ),
+        dashboardCache: _FakeDashboardCache(),
+        officeCache: _FakeOfficeCache(),
+        userId: null,
+      );
+
+      expect(await container.read(offlineBootstrapProvider.future), isNull);
+
+      // Exactly what a redirect sees if it runs before the bootstrap has been
+      // rebuilt for the user who just signed in.
+      expect(
+        isOfflineBootstrapReady(
+          container.read(offlineBootstrapProvider),
+          userId: 7,
+        ),
+        isFalse,
+      );
+    });
+
+    test(
+      'a re-run keeps the previous value but is not ready until it settles',
+      () async {
+        final repository = _FakeAttendanceRepository(
+          dashboardResult: const Success(_dashboard),
+          locationsResult: const Success(_offices),
+        );
+        final dashboardCache = _FakeDashboardCache();
+        final container = _container(
+          repository: repository,
+          dashboardCache: dashboardCache,
+          officeCache: _FakeOfficeCache(),
+        );
+        await container.read(offlineBootstrapProvider.future);
+
+        // Force a real fetch on the re-run and hold it in flight.
+        dashboardCache.byUser.clear();
+        repository.gate = Completer();
+        final pending = container
+            .read(offlineBootstrapProvider.notifier)
+            .retry();
+
+        final inFlight = container.read(offlineBootstrapProvider);
+        // Riverpod keeps the last value while loading (hasValue stays true)...
+        expect(inFlight.isLoading, isTrue);
+        expect(inFlight.hasValue, isTrue);
+        expect(inFlight.value, 7);
+        // ...which must not read as ready.
+        expect(isOfflineBootstrapReady(inFlight, userId: 7), isFalse);
+
+        repository.gate!.complete();
+        await pending;
+        expect(
+          isOfflineBootstrapReady(
+            container.read(offlineBootstrapProvider),
+            userId: 7,
+          ),
+          isTrue,
+        );
+      },
+    );
+  });
+
+  group('OfflineBootstrap.retry', () {
+    test(
+      'reads as loading despite the kept error and ignores repeats',
+      () async {
+        final repository = _FakeAttendanceRepository(
+          dashboardResult: Failure(const NetworkException()),
+          locationsResult: const Success(_offices),
+        );
+        final container = _container(
+          repository: repository,
+          dashboardCache: _FakeDashboardCache(),
+          officeCache: _FakeOfficeCache(),
+        );
+        final sub = container.listen(offlineBootstrapProvider, (_, _) {});
+        addTearDown(sub.close);
+        await expectLater(
+          container.read(offlineBootstrapProvider.future),
+          throwsA(isA<NetworkException>()),
+        );
+
+        repository
+          ..dashboardResult = const Success(_dashboard)
+          ..gate = Completer();
+        final notifier = container.read(offlineBootstrapProvider.notifier);
+        final first = notifier.retry();
+        final second = notifier.retry();
+        await pumpEventQueue();
+
+        final inFlight = container.read(offlineBootstrapProvider);
+        // The previous error is kept while loading, so `isLoading` must be
+        // checked before `hasError` to show progress.
+        expect(inFlight.isLoading, isTrue);
+        expect(inFlight.hasError, isTrue);
+        expect(repository.dashboardCalls, 2, reason: 'the repeat is ignored');
+
+        repository.gate!.complete();
+        await Future.wait([first, second]);
+
+        final settled = container.read(offlineBootstrapProvider);
+        expect(settled.hasError, isFalse);
+        expect(isOfflineBootstrapReady(settled, userId: 7), isTrue);
+        expect(repository.dashboardCalls, 2);
       },
     );
   });

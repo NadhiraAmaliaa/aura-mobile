@@ -23,11 +23,15 @@ part of 'offline_bootstrap_provider.dart';
 /// session — the bootstrap resolves immediately without touching the network.
 /// Otherwise it fetches and persists whatever is missing, which requires
 /// connectivity; a fresh login while offline therefore surfaces an error that
-/// the login/bootstrap stage can present as a retry, instead of silently
+/// the splash (see `SplashPage`) presents with a retry, instead of silently
 /// failing later inside the Attendance flow.
 ///
 /// The bootstrap is strictly scoped to [currentUserIdProvider]: it never reads
 /// or writes another user's cache, and it re-runs when the active user changes.
+///
+/// The resolved value is the id of the user the dataset was prepared for
+/// (`null` while signed out), so readiness can be checked against the session
+/// that is actually active — see [isOfflineBootstrapReady].
 
 @ProviderFor(OfflineBootstrap)
 final offlineBootstrapProvider = OfflineBootstrapProvider._();
@@ -47,13 +51,17 @@ final offlineBootstrapProvider = OfflineBootstrapProvider._();
 /// session — the bootstrap resolves immediately without touching the network.
 /// Otherwise it fetches and persists whatever is missing, which requires
 /// connectivity; a fresh login while offline therefore surfaces an error that
-/// the login/bootstrap stage can present as a retry, instead of silently
+/// the splash (see `SplashPage`) presents with a retry, instead of silently
 /// failing later inside the Attendance flow.
 ///
 /// The bootstrap is strictly scoped to [currentUserIdProvider]: it never reads
 /// or writes another user's cache, and it re-runs when the active user changes.
+///
+/// The resolved value is the id of the user the dataset was prepared for
+/// (`null` while signed out), so readiness can be checked against the session
+/// that is actually active — see [isOfflineBootstrapReady].
 final class OfflineBootstrapProvider
-    extends $AsyncNotifierProvider<OfflineBootstrap, void> {
+    extends $AsyncNotifierProvider<OfflineBootstrap, int?> {
   /// Prepares the minimum offline dataset a freshly-authenticated user needs to
   /// open the Attendance flow without connectivity:
   ///
@@ -69,11 +77,15 @@ final class OfflineBootstrapProvider
   /// session — the bootstrap resolves immediately without touching the network.
   /// Otherwise it fetches and persists whatever is missing, which requires
   /// connectivity; a fresh login while offline therefore surfaces an error that
-  /// the login/bootstrap stage can present as a retry, instead of silently
+  /// the splash (see `SplashPage`) presents with a retry, instead of silently
   /// failing later inside the Attendance flow.
   ///
   /// The bootstrap is strictly scoped to [currentUserIdProvider]: it never reads
   /// or writes another user's cache, and it re-runs when the active user changes.
+  ///
+  /// The resolved value is the id of the user the dataset was prepared for
+  /// (`null` while signed out), so readiness can be checked against the session
+  /// that is actually active — see [isOfflineBootstrapReady].
   OfflineBootstrapProvider._()
     : super(
         from: null,
@@ -93,7 +105,7 @@ final class OfflineBootstrapProvider
   OfflineBootstrap create() => OfflineBootstrap();
 }
 
-String _$offlineBootstrapHash() => r'4af529b902d1c2d008cdc39d051356310f0c1533';
+String _$offlineBootstrapHash() => r'4cb29f80c6e8283111346b8d3c884d820dd6e7f5';
 
 /// Prepares the minimum offline dataset a freshly-authenticated user needs to
 /// open the Attendance flow without connectivity:
@@ -110,23 +122,27 @@ String _$offlineBootstrapHash() => r'4af529b902d1c2d008cdc39d051356310f0c1533';
 /// session — the bootstrap resolves immediately without touching the network.
 /// Otherwise it fetches and persists whatever is missing, which requires
 /// connectivity; a fresh login while offline therefore surfaces an error that
-/// the login/bootstrap stage can present as a retry, instead of silently
+/// the splash (see `SplashPage`) presents with a retry, instead of silently
 /// failing later inside the Attendance flow.
 ///
 /// The bootstrap is strictly scoped to [currentUserIdProvider]: it never reads
 /// or writes another user's cache, and it re-runs when the active user changes.
+///
+/// The resolved value is the id of the user the dataset was prepared for
+/// (`null` while signed out), so readiness can be checked against the session
+/// that is actually active — see [isOfflineBootstrapReady].
 
-abstract class _$OfflineBootstrap extends $AsyncNotifier<void> {
-  FutureOr<void> build();
+abstract class _$OfflineBootstrap extends $AsyncNotifier<int?> {
+  FutureOr<int?> build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
-    final ref = this.ref as $Ref<AsyncValue<void>, void>;
+    final ref = this.ref as $Ref<AsyncValue<int?>, int?>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<AsyncValue<void>, void>,
-              AsyncValue<void>,
+              AnyNotifier<AsyncValue<int?>, int?>,
+              AsyncValue<int?>,
               Object?,
               Object?
             >;

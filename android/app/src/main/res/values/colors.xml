@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AURA's pale blue, shared by the native launch screen and the Flutter
+         startup pages (lib/app/startup_view.dart), where the backdrop's curves
+         then fade in over it. -->
+    <color name="splash_background">#E4F2FC</color>
+</resources>

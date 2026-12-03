@@ -1,38 +1,18 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
+import 'home_artwork.dart';
 import 'home_layout.dart';
 
 typedef _MenuItem = ({
   String title,
-  String description,
   String asset,
   Color tint,
   Color color,
   VoidCallback onTap,
 });
 
-// Zero letter spacing overrides the inherited M3 body tracking (0.25), which
-// otherwise pushes short phrases onto an extra line in the narrow cards.
-const _descriptionStyle = TextStyle(
-  color: Color(0xFF58636A),
-  fontSize: 12,
-  height: 1.35,
-  letterSpacing: 0,
-);
-
-/// White card rim. `Ink` insets its child by the border, so content width
-/// calculations must subtract it too.
+/// White card rim. `Ink` insets its child by the border.
 const _borderWidth = 3.0;
-
-/// Forces every description line to the same height, so a reserved line count
-/// translates into an exact, predictable block height.
-const _descriptionStrut = StrutStyle(
-  fontSize: 12,
-  height: 1.35,
-  forceStrutHeight: true,
-);
 
 class HomeMenuGrid extends StatelessWidget {
   const HomeMenuGrid({
@@ -48,35 +28,27 @@ class HomeMenuGrid extends StatelessWidget {
 
   static const _gap = 8.0;
 
-  /// Narrowest card (at 1.0 text scale) that still reads well three-across;
-  /// below it the menu becomes a single column of horizontal tiles.
-  static const _minCardWidth = 94.0;
-
-  static const _maxDescriptionLines = 4;
-
   @override
   Widget build(BuildContext context) {
+    final compact = HomeLayout.compact(context);
     final List<_MenuItem> items = [
       (
         title: 'Profil',
-        description: 'Lihat dan kelola informasi profil Anda',
-        asset: 'assets/images/home/menu_profile.png',
+        asset: HomeArtwork.menuProfile,
         tint: const Color(0xFFE1EEDC),
         color: const Color(0xFF2B713D),
         onTap: onProfile,
       ),
       (
         title: 'Absensi',
-        description: 'Lakukan absensi kehadiran harian',
-        asset: 'assets/images/home/menu_attendance.png',
+        asset: HomeArtwork.menuAttendance,
         tint: const Color(0xFFD8E7FC),
         color: const Color(0xFF145F9B),
         onTap: onAttendance,
       ),
       (
         title: 'Izin',
-        description: 'Ajukan izin, sakit, atau pulang cepat',
-        asset: 'assets/images/home/menu_leave.png',
+        asset: HomeArtwork.menuLeave,
         tint: const Color(0xFFFFEFD3),
         color: const Color(0xFF97610B),
         onTap: onLeave,
@@ -86,27 +58,36 @@ class HomeMenuGrid extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Row(
+        Row(
           children: [
-            Icon(Icons.eco_rounded, size: 21, color: Color(0xFF5791A8)),
-            SizedBox(width: 7),
+            Icon(
+              Icons.eco_rounded,
+              size: compact ? 20 : 21,
+              color: const Color(0xFF5791A8),
+            ),
+            const SizedBox(width: 7),
             Expanded(
               child: Text(
                 'Menu Utama',
                 style: TextStyle(
-                  color: Color(0xFF123F69),
+                  color: const Color(0xFF123F69),
                   fontWeight: FontWeight.w700,
-                  fontSize: 17,
+                  fontSize: compact ? 16 : 17,
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: compact ? 10 : 12),
         LayoutBuilder(
           builder: (context, constraints) {
             final cardWidth = (constraints.maxWidth - _gap * 2) / 3;
-            if (cardWidth < _minCardWidth * HomeLayout.textFactor(context)) {
+            // Narrowest card (at 1.0 text scale) whose title still fits on
+            // one line three-across: 94dp for the normal 17sp titles, 84dp
+            // for the compact 15sp ones. Below it the menu becomes a single
+            // column of horizontal tiles.
+            final minCardWidth = compact ? 84 : 94;
+            if (cardWidth < minCardWidth * HomeLayout.textFactor(context)) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -117,22 +98,15 @@ class HomeMenuGrid extends StatelessWidget {
                 ],
               );
             }
-            final lines = _descriptionLines(
-              context,
-              items,
-              cardWidth - (_borderWidth + _MenuCard.padding) * 2,
-            );
+            // Every card is its picture (one width, one height) and a
+            // one-line title, so the row lines up by itself.
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (final (index, item) in items.indexed) ...[
                   if (index > 0) const SizedBox(width: _gap),
                   Expanded(
-                    child: _MenuCard(
-                      item: item,
-                      width: cardWidth,
-                      descriptionLines: lines,
-                    ),
+                    child: _MenuCard(item: item, compact: compact),
                   ),
                 ],
               ],
@@ -142,93 +116,44 @@ class HomeMenuGrid extends StatelessWidget {
       ],
     );
   }
-
-  /// Lines needed by the longest description at [width]. Every card reserves
-  /// this many lines, so the row lines up without an intrinsic-height pass.
-  static int _descriptionLines(
-    BuildContext context,
-    List<_MenuItem> items,
-    double width,
-  ) {
-    final style = DefaultTextStyle.of(context).style.merge(_descriptionStyle);
-    var lines = 1;
-    for (final item in items) {
-      final painter = TextPainter(
-        text: TextSpan(text: item.description, style: style),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-        strutStyle: _descriptionStrut,
-      )..layout(maxWidth: width);
-      lines = math.max(lines, painter.computeLineMetrics().length);
-      painter.dispose();
-    }
-    return math.min(lines, _maxDescriptionLines);
-  }
 }
 
-/// Three-across card: illustration on top, text below.
+/// Three-across card: illustration on top, its title centred below. On
+/// compact Home ([HomeLayout.compact]) it is a step smaller, with a taller
+/// picture box, so the narrower card stays about square.
 class _MenuCard extends StatelessWidget {
-  const _MenuCard({
-    required this.item,
-    required this.width,
-    required this.descriptionLines,
-  });
+  const _MenuCard({required this.item, required this.compact});
 
   final _MenuItem item;
-  final double width;
-  final int descriptionLines;
-
-  static const padding = 8.0;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
-    final lineHeight = MediaQuery.textScalerOf(context).scale(12) * 1.35;
     return _MenuSurface(
       item: item,
+      radius: compact ? 20 : 22,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // The illustrations carry wide transparent margins; a 3:2 cover box
+          // The illustrations carry wide transparent margins; a cover box
           // trims only that empty space so the artwork itself reads larger.
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
             child: AspectRatio(
-              aspectRatio: 1.5,
-              child: _MenuImage(
-                asset: item.asset,
-                width: width - (_borderWidth + 4) * 2,
-              ),
+              aspectRatio: compact ? 1.3 : 1.5,
+              child: _MenuImage(asset: item.asset),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(padding, 4, padding, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: item.color,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: lineHeight * descriptionLines,
-                  ),
-                  child: Text(
-                    item.description,
-                    maxLines: descriptionLines,
-                    overflow: TextOverflow.ellipsis,
-                    style: _descriptionStyle,
-                    strutStyle: _descriptionStrut,
-                  ),
-                ),
-              ],
+            padding: compact
+                ? const EdgeInsets.fromLTRB(4, 4, 4, 10)
+                : const EdgeInsets.fromLTRB(6, 6, 6, 12),
+            child: Text(
+              item.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: _titleStyle(item, size: compact ? 15 : 17),
             ),
           ),
         ],
@@ -237,45 +162,50 @@ class _MenuCard extends StatelessWidget {
   }
 }
 
-/// Single-column tile for narrow screens or large text.
+/// A menu entry's title, in its accent colour.
+TextStyle _titleStyle(_MenuItem item, {double size = 17}) =>
+    TextStyle(color: item.color, fontSize: size, fontWeight: FontWeight.w700);
+
+/// Single-column tile, for when three cards no longer fit across (large
+/// text): picture, title and a chevron, so the row reads as one action rather
+/// than a long, empty card.
 class _MenuTile extends StatelessWidget {
   const _MenuTile({required this.item});
 
   final _MenuItem item;
 
-  static const _imageWidth = 76.0;
+  static const _imageWidth = HomeArtwork.menuTileWidth;
 
   @override
   Widget build(BuildContext context) {
     return _MenuSurface(
       item: item,
+      radius: 18,
       child: Padding(
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
         child: Row(
           children: [
             SizedBox(
               width: _imageWidth,
               child: AspectRatio(
-                aspectRatio: 1.2,
-                child: _MenuImage(asset: item.asset, width: _imageWidth),
+                aspectRatio: 1.35,
+                child: _MenuImage(asset: item.asset),
               ),
             ),
             const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.title,
-                    style: TextStyle(
-                      color: item.color,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(item.description, style: _descriptionStyle),
-                ],
+            Expanded(child: Text(item.title, style: _titleStyle(item))),
+            const SizedBox(width: 8),
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: item.color.withValues(alpha: 0.1),
+              ),
+              child: Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: item.color,
               ),
             ),
           ],
@@ -287,22 +217,27 @@ class _MenuTile extends StatelessWidget {
 
 /// Tinted, tappable card surface shared by the card and tile layouts.
 class _MenuSurface extends StatelessWidget {
-  const _MenuSurface({required this.item, required this.child});
+  const _MenuSurface({
+    required this.item,
+    required this.child,
+    required this.radius,
+  });
 
   final _MenuItem item;
   final Widget child;
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(22);
+    final shape = BorderRadius.circular(radius);
     return Semantics(
       button: true,
       onTap: item.onTap,
-      label: '${item.title}. ${item.description}',
+      label: item.title,
       excludeSemantics: true,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          borderRadius: radius,
+          borderRadius: shape,
           boxShadow: const [
             BoxShadow(
               color: Color(0x100E3555),
@@ -313,12 +248,12 @@ class _MenuSurface extends StatelessWidget {
         ),
         child: Material(
           color: Colors.white,
-          borderRadius: radius,
+          borderRadius: shape,
           clipBehavior: Clip.antiAlias,
           child: Ink(
             decoration: BoxDecoration(
               border: Border.all(color: Colors.white, width: _borderWidth),
-              borderRadius: radius,
+              borderRadius: shape,
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
@@ -330,7 +265,7 @@ class _MenuSurface extends StatelessWidget {
             child: InkWell(
               onTap: item.onTap,
               customBorder: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(22 - _borderWidth),
+                borderRadius: BorderRadius.circular(radius - _borderWidth),
               ),
               splashColor: item.color.withValues(alpha: 0.12),
               highlightColor: item.color.withValues(alpha: 0.08),
@@ -344,21 +279,17 @@ class _MenuSurface extends StatelessWidget {
 }
 
 class _MenuImage extends StatelessWidget {
-  const _MenuImage({required this.asset, required this.width});
+  const _MenuImage({required this.asset});
 
   final String asset;
-  final double width;
 
   @override
   Widget build(BuildContext context) {
-    return Image.asset(
-      asset,
+    return Image(
+      image: HomeArtwork.of(context).menu(asset),
       fit: BoxFit.cover,
-      cacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(
-        1,
-        600,
-      ),
       filterQuality: FilterQuality.medium,
+      frameBuilder: HomeArtwork.fadeInLate,
     );
   }
 }
