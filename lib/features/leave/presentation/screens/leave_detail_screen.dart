@@ -20,10 +20,18 @@ const _labelStyle = TextStyle(
 );
 const _valueStyle = TextStyle(
   color: AuraForm.heading,
-  fontSize: 16,
+  fontSize: 15,
   fontWeight: FontWeight.w600,
   height: 1.35,
   letterSpacing: 0,
+);
+
+/// Free text that may run to several lines (Alasan, Alamat): a lighter weight
+/// and more line spacing, so a paragraph reads as text rather than a block of
+/// bold.
+final _proseStyle = _valueStyle.copyWith(
+  fontWeight: FontWeight.w500,
+  height: 1.45,
 );
 
 const _cardGap = 16.0;
@@ -156,6 +164,7 @@ class _DetailBody extends StatelessWidget {
               ),
               label: 'Alasan',
               value: request.reason,
+              prose: true,
             ),
             if (address != null && address.isNotEmpty)
               _DetailRow(
@@ -166,6 +175,7 @@ class _DetailBody extends StatelessWidget {
                 ),
                 label: 'Alamat',
                 value: address,
+                prose: true,
               ),
             if (contact != null && contact.isNotEmpty)
               _DetailRow(
@@ -366,12 +376,16 @@ class _DetailRow extends StatelessWidget {
     this.leading,
     this.value,
     this.content,
+    this.prose = false,
   }) : assert((value == null) != (content == null));
 
   final _Leading? leading;
   final String label;
   final String? value;
   final Widget? content;
+
+  /// Whether [value] is free text, set in [_proseStyle].
+  final bool prose;
 
   @override
   Widget build(BuildContext context) {
@@ -382,7 +396,7 @@ class _DetailRow extends StatelessWidget {
         children: [
           Text(label, style: _labelStyle),
           const SizedBox(height: 3),
-          content ?? Text(value!, style: _valueStyle),
+          content ?? Text(value!, style: prose ? _proseStyle : _valueStyle),
         ],
       ),
     );

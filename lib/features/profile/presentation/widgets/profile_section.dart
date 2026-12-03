@@ -35,7 +35,7 @@ const profileTitleGap = 6.0;
 // Zero letter spacing overrides the inherited M3 body tracking, as on Home.
 const _sectionTitleStyle = TextStyle(
   color: profileNavy,
-  fontSize: 18,
+  fontSize: 16,
   fontWeight: FontWeight.w700,
   height: 1.25,
   letterSpacing: 0,
@@ -48,7 +48,7 @@ const _labelStyle = TextStyle(
 );
 const profileValueStyle = TextStyle(
   color: AuraForm.heading,
-  fontSize: 16,
+  fontSize: 15,
   fontWeight: FontWeight.w600,
   height: 1.35,
   letterSpacing: 0,
@@ -94,7 +94,7 @@ class ProfileSectionHeader extends StatelessWidget {
       children: [
         Container(
           width: 4,
-          height: 22,
+          height: 20,
           decoration: const BoxDecoration(
             color: _gold,
             borderRadius: BorderRadius.all(Radius.circular(2)),
