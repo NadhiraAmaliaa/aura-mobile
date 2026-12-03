@@ -352,6 +352,28 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final (width, photo) in [(320.0, 60.0), (360.0, 76.0), (393.0, 76.0)]) {
+    testWidgets(
+      'narrow phones keep the name beside a smaller photo (${width}dp)',
+      (tester) async {
+        await _pumpProfile(tester, user: _withContact, width: width);
+        // The photo inside its ring: 72dp ring on narrow phones, 88 above.
+        final avatar = tester.getRect(find.byType(CircleAvatar));
+        expect(avatar.size, Size.square(photo));
+        // Beside it, with real glyph widths (the 1em test font is too wide
+        // for the NIM pill there).
+        if (Platform.environment['PROFILE_PREVIEW_FONT_DIR'] != null) {
+          final name = tester.getRect(find.text('Bima Sakti Pratama'));
+          final pill = tester.getRect(find.text('1301223344 (NIM)'));
+          expect(name.left, greaterThan(avatar.right));
+          expect(pill.left, greaterThan(avatar.right));
+          expect(name.top, lessThan(avatar.bottom));
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('groups both contacts in one card under the gold title', (
     tester,
   ) async {

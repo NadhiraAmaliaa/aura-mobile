@@ -364,7 +364,7 @@ class _SubmitCard extends StatelessWidget {
 
   static const _titleStyle = TextStyle(
     color: _heading,
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: FontWeight.w700,
     height: 1.2,
   );

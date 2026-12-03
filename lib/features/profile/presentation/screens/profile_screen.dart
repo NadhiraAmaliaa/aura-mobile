@@ -62,26 +62,68 @@ class ProfileScreen extends ConsumerWidget {
 
 /// The profile card: the photo with its camera button, the name and the NIM
 /// pill, over soft waves in the bottom-right corner.
+/// The profile card's sizes: normal, or a step smaller on narrow phones.
+typedef _HeaderSizes = ({
+  EdgeInsets padding,
+  double avatar,
+  double avatarGap,
+  TextStyle name,
+  double nameGap,
+  EdgeInsets pillPadding,
+  TextStyle pill,
+});
+
 class _ProfileHeader extends ConsumerWidget {
   const _ProfileHeader({required this.user});
 
   final UserModel user;
 
-  static const _avatarGap = 18.0;
-  static const _nameStyle = TextStyle(
-    color: profileNavy,
-    fontSize: 22,
-    fontWeight: FontWeight.w700,
-    height: 1.2,
-    letterSpacing: 0,
+  /// Narrower cards than this (phones under ~356dp) take the compact sizes,
+  /// so the name and NIM still fit beside the photo.
+  static const _compactBelow = 280.0;
+
+  static const _normal = (
+    padding: EdgeInsets.fromLTRB(18, 20, 18, 24),
+    avatar: _Avatar.normalSize,
+    avatarGap: 18.0,
+    name: TextStyle(
+      color: profileNavy,
+      fontSize: 22,
+      fontWeight: FontWeight.w700,
+      height: 1.2,
+      letterSpacing: 0,
+    ),
+    nameGap: 10.0,
+    pillPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+    pill: TextStyle(
+      color: profileNavy,
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+      height: 1.3,
+      letterSpacing: 0,
+    ),
   );
-  static const _pillPadding = EdgeInsets.symmetric(horizontal: 14, vertical: 6);
-  static const _pillStyle = TextStyle(
-    color: profileNavy,
-    fontSize: 14,
-    fontWeight: FontWeight.w600,
-    height: 1.3,
-    letterSpacing: 0,
+
+  static const _compact = (
+    padding: EdgeInsets.fromLTRB(16, 18, 16, 20),
+    avatar: 72.0,
+    avatarGap: 14.0,
+    name: TextStyle(
+      color: profileNavy,
+      fontSize: 19,
+      fontWeight: FontWeight.w700,
+      height: 1.2,
+      letterSpacing: 0,
+    ),
+    nameGap: 8.0,
+    pillPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+    pill: TextStyle(
+      color: profileNavy,
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      height: 1.3,
+      letterSpacing: 0,
+    ),
   );
 
   @override
@@ -89,11 +131,6 @@ class _ProfileHeader extends ConsumerWidget {
     final nim = user.intern?.nim;
     final isBusy = ref.watch(avatarProvider).isLoading;
     final avatarUrl = ref.watch(appEnvProvider).resolveAssetUrl(user.avatarUrl);
-    final avatar = _Avatar(
-      avatarUrl: avatarUrl,
-      isBusy: isBusy,
-      onEditPhoto: () => _showPhotoOptions(context, ref),
-    );
 
     return ProfileCard(
       child: Stack(
@@ -101,44 +138,59 @@ class _ProfileHeader extends ConsumerWidget {
           const Positioned.fill(
             child: CustomPaint(painter: _CardWavePainter()),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 20, 18, 24),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final identity = _identity(nim);
-                // Beside the photo, as in the reference, while the NIM pill
-                // and every word of the name fit there; under it otherwise.
-                final besideWidth =
-                    constraints.maxWidth - _Avatar.size - _avatarGap;
-                if (besideWidth >= _identityWidth(context, nim)) {
-                  return Row(
-                    children: [
-                      avatar,
-                      const SizedBox(width: _avatarGap),
-                      Expanded(child: identity),
-                    ],
-                  );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [avatar, const SizedBox(height: 16), identity],
-                );
-              },
-            ),
+          LayoutBuilder(
+            builder: (context, outer) {
+              final sizes =
+                  outer.maxWidth - _normal.padding.horizontal < _compactBelow
+                  ? _compact
+                  : _normal;
+              final avatar = _Avatar(
+                avatarUrl: avatarUrl,
+                isBusy: isBusy,
+                size: sizes.avatar,
+                onEditPhoto: () => _showPhotoOptions(context, ref),
+              );
+              return Padding(
+                padding: sizes.padding,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final identity = _identity(nim, sizes);
+                    // Beside the photo, as in the reference, while the NIM
+                    // pill and every word of the name fit there; under it
+                    // otherwise (large text).
+                    final besideWidth =
+                        constraints.maxWidth - sizes.avatar - sizes.avatarGap;
+                    if (besideWidth >= _identityWidth(context, nim, sizes)) {
+                      return Row(
+                        children: [
+                          avatar,
+                          SizedBox(width: sizes.avatarGap),
+                          Expanded(child: identity),
+                        ],
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [avatar, const SizedBox(height: 16), identity],
+                    );
+                  },
+                ),
+              );
+            },
           ),
         ],
       ),
     );
   }
 
-  Widget _identity(String? nim) {
+  Widget _identity(String? nim, _HeaderSizes sizes) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(user.name, style: _nameStyle),
+        Text(user.name, style: sizes.name),
         if (nim != null) ...[
-          const SizedBox(height: 10),
+          SizedBox(height: sizes.nameGap),
           DecoratedBox(
             // A pill on one line; a rounded box if large text wraps it.
             decoration: const BoxDecoration(
@@ -146,8 +198,8 @@ class _ProfileHeader extends ConsumerWidget {
               borderRadius: BorderRadius.all(Radius.circular(16)),
             ),
             child: Padding(
-              padding: _pillPadding,
-              child: Text('$nim (NIM)', style: _pillStyle),
+              padding: sizes.pillPadding,
+              child: Text('$nim (NIM)', style: sizes.pill),
             ),
           ),
         ],
@@ -157,15 +209,15 @@ class _ProfileHeader extends ConsumerWidget {
 
   /// The narrowest width that keeps the NIM pill on one line and no word of
   /// the name broken.
-  double _identityWidth(BuildContext context, String? nim) {
+  double _identityWidth(BuildContext context, String? nim, _HeaderSizes sizes) {
     final widestWord = user.name
         .split(RegExp(r'\s+'))
-        .map((word) => AuraForm.textSize(context, word, _nameStyle).width)
+        .map((word) => AuraForm.textSize(context, word, sizes.name).width)
         .fold(0.0, math.max);
     final pill = nim == null
         ? 0.0
-        : AuraForm.textSize(context, '$nim (NIM)', _pillStyle).width +
-              _pillPadding.horizontal;
+        : AuraForm.textSize(context, '$nim (NIM)', sizes.pill).width +
+              sizes.pillPadding.horizontal;
     return math.max(widestWord, pill);
   }
 
@@ -289,13 +341,15 @@ class _Avatar extends StatelessWidget {
     required this.avatarUrl,
     required this.isBusy,
     required this.onEditPhoto,
+    this.size = _Avatar.normalSize,
   });
 
   final String? avatarUrl;
   final bool isBusy;
   final VoidCallback onEditPhoto;
+  final double size;
 
-  static const size = 88.0;
+  static const normalSize = 88.0;
   static const _ringWidth = 3.0;
   static const _ringGap = 3.0;
   static const _placeholder = Color(0xFF5E7787);
@@ -341,7 +395,8 @@ class _Avatar extends StatelessWidget {
                       foregroundColor: _placeholder,
                       backgroundImage: url == null ? null : NetworkImage(url),
                       child: url == null
-                          ? const Icon(Icons.person, size: 48)
+                          // 48dp at the normal size, in proportion.
+                          ? Icon(Icons.person, size: size * 48 / normalSize)
                           : null,
                     ),
                   ),
