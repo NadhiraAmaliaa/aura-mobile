@@ -67,13 +67,37 @@ class AttendanceSyncService {
   /// A check-out compacts the queue first: at most one still-pending check-out
   /// per owner and attendance date is kept, so repeated offline taps replace the
   /// previous pending capture with the newest one instead of stacking rows.
+  ///
+  /// Captures are sent in the order they were made: while an older capture of
+  /// the same owner is still pending, [entry] is not sent ahead of it but as
+  /// part of a [flush] (oldest first, stopping at the first transient failure).
+  /// The server needs the day's check-in before its check-out, so a check-out
+  /// sent first would be rejected for good.
   Future<AttendanceQueueEntry> enqueue(AttendanceQueueEntry entry) async {
     if (entry.type == AttendanceEventType.checkOut) {
       await _store.replacePendingCheckOut(entry);
     } else {
       await _store.save(entry);
     }
-    return _attempt(entry);
+
+    final owner = entry.userId;
+    if (owner == null || !await _hasOlderPending(owner, entry)) {
+      return _attempt(entry);
+    }
+    await flush(owner);
+    final stored = await _store.allEntries(owner);
+    // Superseded meanwhile (a newer same-day check-out replaced it): still
+    // waiting, through the capture that replaced it.
+    return stored
+            .where((e) => e.clientEventId == entry.clientEventId)
+            .firstOrNull ??
+        entry;
+  }
+
+  /// Whether a capture of [owner] other than [entry] is still pending.
+  Future<bool> _hasOlderPending(int owner, AttendanceQueueEntry entry) async {
+    final pending = await _store.pendingEntries(owner);
+    return pending.any((e) => e.clientEventId != entry.clientEventId);
   }
 
   /// Attempts to sync every pending entry owned by [userId], oldest first,
