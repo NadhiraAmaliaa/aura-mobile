@@ -108,6 +108,72 @@ final class SecureStorageProvider
 
 String _$secureStorageHash() => r'89f21a25a27c36c6b6f54930999ef4f46b858309';
 
+/// Signals that the server rejected the session in use: the auth interceptor
+/// got a `401` for the stored token and deleted it. Each rejection bumps the
+/// count; `AuthNotifier` listens and signs the user out.
+
+@ProviderFor(SessionRevocation)
+final sessionRevocationProvider = SessionRevocationProvider._();
+
+/// Signals that the server rejected the session in use: the auth interceptor
+/// got a `401` for the stored token and deleted it. Each rejection bumps the
+/// count; `AuthNotifier` listens and signs the user out.
+final class SessionRevocationProvider
+    extends $NotifierProvider<SessionRevocation, int> {
+  /// Signals that the server rejected the session in use: the auth interceptor
+  /// got a `401` for the stored token and deleted it. Each rejection bumps the
+  /// count; `AuthNotifier` listens and signs the user out.
+  SessionRevocationProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'sessionRevocationProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$sessionRevocationHash();
+
+  @$internal
+  @override
+  SessionRevocation create() => SessionRevocation();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(int value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<int>(value),
+    );
+  }
+}
+
+String _$sessionRevocationHash() => r'8a5d94700fb59cc06332b9d1b44f1738e04f9261';
+
+/// Signals that the server rejected the session in use: the auth interceptor
+/// got a `401` for the stored token and deleted it. Each rejection bumps the
+/// count; `AuthNotifier` listens and signs the user out.
+
+abstract class _$SessionRevocation extends $Notifier<int> {
+  int build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<int, int>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<int, int>,
+              int,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 /// The single shared Dio instance, configured from [appEnvProvider].
 
 @ProviderFor(dio)
@@ -151,4 +217,4 @@ final class DioProvider extends $FunctionalProvider<Dio, Dio, Dio>
   }
 }
 
-String _$dioHash() => r'6cd1adc30a630ede438acb719230020c025b8765';
+String _$dioHash() => r'ca25aa5fcf975436b00a65cdb4780decd1b7baa5';

@@ -125,7 +125,7 @@ class AttendanceQueueController extends _$AttendanceQueueController {
     final service = await ref.read(attendanceSyncServiceProvider.future);
     final result = await service.enqueue(entry);
     await _refresh();
-    if (result.status == QueuedEventStatus.synced) {
+    if (result.status == QueuedEventStatus.synced && ref.mounted) {
       ref.invalidate(attendanceDashboardProvider);
     }
     return result;
@@ -142,20 +142,26 @@ class AttendanceQueueController extends _$AttendanceQueueController {
     final service = await ref.read(attendanceSyncServiceProvider.future);
     final summary = await service.flush(userId);
     await _refresh();
-    if (summary.synced > 0) {
+    if (summary.synced > 0 && ref.mounted) {
       ref.invalidate(attendanceDashboardProvider);
     }
     return summary;
   }
 
+  /// Reloads the state from the store. Skipped once this controller has been
+  /// replaced (e.g. the session ended during a sync, which rebuilds it for the
+  /// new user): the store already holds every outcome, and the new controller
+  /// reads it.
   Future<void> _refresh() async {
+    if (!ref.mounted) return;
     final userId = ref.read(currentUserIdProvider);
     if (userId == null) {
       state = const AsyncData([]);
       return;
     }
     final store = await ref.read(attendanceQueueStoreProvider.future);
-    state = AsyncData(await store.allEntries(userId));
+    final entries = await store.allEntries(userId);
+    if (ref.mounted) state = AsyncData(entries);
   }
 
   /// Throws an [AttendanceRuleException] when a deterministic backend rule would

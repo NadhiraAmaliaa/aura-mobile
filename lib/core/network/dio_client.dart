@@ -7,8 +7,13 @@ import 'auth_interceptor.dart';
 /// Builds the single, shared [Dio] instance for the app.
 ///
 /// Base URL comes from [AppEnv]; the [AuthInterceptor] injects the bearer
-/// token. See the architecture doc §7.
-Dio buildDio({required AppEnv env, required SecureStorageService storage}) {
+/// token and reports a rejected session through [onSessionRevoked]. See the
+/// architecture doc §7.
+Dio buildDio({
+  required AppEnv env,
+  required SecureStorageService storage,
+  void Function()? onSessionRevoked,
+}) {
   final dio = Dio(
     BaseOptions(
       baseUrl: env.baseUrl,
@@ -27,7 +32,9 @@ Dio buildDio({required AppEnv env, required SecureStorageService storage}) {
     ),
   );
 
-  dio.interceptors.add(AuthInterceptor(storage));
+  dio.interceptors.add(
+    AuthInterceptor(storage, onSessionRevoked: onSessionRevoked),
+  );
 
   return dio;
 }

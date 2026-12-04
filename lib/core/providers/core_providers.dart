@@ -18,12 +18,28 @@ AppEnv appEnv(Ref ref) => AppEnv.fromDartDefines();
 @Riverpod(keepAlive: true)
 SecureStorageService secureStorage(Ref ref) => SecureStorageService();
 
+/// Signals that the server rejected the session in use: the auth interceptor
+/// got a `401` for the stored token and deleted it. Each rejection bumps the
+/// count; `AuthNotifier` listens and signs the user out.
+@Riverpod(keepAlive: true)
+class SessionRevocation extends _$SessionRevocation {
+  @override
+  int build() => 0;
+
+  void revoked() => state++;
+}
+
 /// The single shared Dio instance, configured from [appEnvProvider].
 @Riverpod(keepAlive: true)
 Dio dio(Ref ref) {
   final env = ref.watch(appEnvProvider);
   final storage = ref.watch(secureStorageProvider);
-  final dio = buildDio(env: env, storage: storage);
+  final dio = buildDio(
+    env: env,
+    storage: storage,
+    onSessionRevoked: () =>
+        ref.read(sessionRevocationProvider.notifier).revoked(),
+  );
 
   // Add the TrustedTime anchor interceptor. The service future resolves
   // almost immediately (just opens the DB). On a Date-bearing response it

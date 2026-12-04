@@ -29,6 +29,23 @@ class _LoginFormState extends ConsumerState<LoginForm> {
   bool _obscurePassword = true;
 
   @override
+  void initState() {
+    super.initState();
+    // Arrived here because the server ended the session: say so, once.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (!ref.read(sessionExpiredNoticeProvider.notifier).consume()) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Sesi Anda telah berakhir. Silakan masuk kembali.'),
+          ),
+        );
+    });
+  }
+
+  @override
   void dispose() {
     _nimController.dispose();
     _passwordController.dispose();
