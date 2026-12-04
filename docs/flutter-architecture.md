@@ -289,8 +289,10 @@ Riverpod already does). **Trade-off:** codegen adds a build step (accepted).
   start with a **leading slash** (e.g. `@POST('/auth/login')`) so the `v1`
   segment is preserved.
 - **`auth_interceptor.dart`** attaches the bearer token from secure storage to
-  every request and handles `401` by clearing the session and redirecting to
-  login.
+  every request. A `401` (JSON) for the token still stored deletes it and
+  signals `AuthNotifier`, which signs the user out once; the router then shows
+  Login with "Sesi Anda telah berakhir. Silakan masuk kembali.". A stale `401`
+  for an earlier token is ignored, and the offline attendance queue is kept.
 - **Retrofit** defines typed endpoints per feature in `*_api.dart`.
 - **Escape hatch:** for non-standard requests (future multipart selfie upload,
   streaming), repositories may call Dio directly instead of Retrofit. We are
@@ -374,11 +376,15 @@ stance, on the correct consistency argument.
 
 - **Laravel Sanctum** personal-access **token** auth (first-party mobile client).
 - Token stored in **`flutter_secure_storage`** (encrypted at rest).
-- `auth_interceptor` attaches `Authorization: Bearer <token>`; `401` clears the
-  session and routes to login.
-- **No refresh-token flow.** Sanctum personal-access tokens do not expire by
-  default, so a token-rotation/refresh interceptor is **intentionally omitted** —
-  it would add complexity with no benefit.
+- `auth_interceptor` attaches `Authorization: Bearer <token>`; a `401` for the
+  stored token signs the user out and routes to login (see above). Network
+  failures, timeouts, 5xx, 403 and 422 never sign out.
+- **No refresh-token flow.** Sanctum personal-access tokens do not expire on
+  their own, so a token-rotation/refresh interceptor is **intentionally
+  omitted** — it would add complexity with no benefit. The server ends a
+  session by revoking its token (password change or reset, archiving) or once
+  the internship's offline window has passed; the app sees that as the `401`
+  above.
 
 **Decision to confirm with backend:** if the backend team chooses short-lived +
 refresh tokens instead, that is a deliberate change — this document and the

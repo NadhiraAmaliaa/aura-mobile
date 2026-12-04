@@ -7,6 +7,7 @@ import 'package:aura_mobile/app/splash_page.dart';
 import 'package:aura_mobile/app/startup_view.dart';
 import 'package:aura_mobile/core/error/app_exception.dart';
 import 'package:aura_mobile/core/network/api_result.dart';
+import 'package:aura_mobile/core/providers/core_providers.dart';
 import 'package:aura_mobile/features/attendance/data/attendance_providers.dart';
 import 'package:aura_mobile/features/attendance/data/local/offline_providers.dart';
 import 'package:aura_mobile/features/attendance/data/models/attendance_models.dart';
@@ -33,6 +34,7 @@ import '../startup_test_support.dart';
 // destination screens' own data are faked.
 
 const _sessionFailed = 'Gagal memuat sesi';
+const _sessionExpired = 'Sesi Anda telah berakhir. Silakan masuk kembali.';
 const _bootstrapFailed = 'Gagal menyiapkan data offline';
 const _retry = 'Coba Lagi';
 
@@ -184,6 +186,24 @@ Future<bool> _openLeave(WidgetTester tester) async {
   await _advance(tester);
   // Home pushes the page (the router's base location stays Home).
   return find.byType(LeaveLandingScreen).evaluate().isNotEmpty;
+}
+
+/// Reports the session in use as rejected, as the auth interceptor does after
+/// a `401` for the stored token.
+void _revoke(_App app) =>
+    app.container.read(sessionRevocationProvider.notifier).revoked();
+
+/// A backend whose dashboard answers `401`: the interceptor reports the
+/// rejected session through [onRevoked].
+class _RejectingAttendanceRepository extends FakeAttendanceRepository {
+  void Function()? onRevoked;
+
+  @override
+  Future<ApiResult<AttendanceDashboardModel>> dashboard({String? month}) async {
+    dashboardCalls++;
+    onRevoked?.call();
+    return Failure(const UnauthorizedException());
+  }
 }
 
 /// Signs in as [user] on the Login page, as LoginNotifier does after a
@@ -620,6 +640,129 @@ void main() {
         expect(auth.loggedOut, isFalse);
       },
     );
+  });
+
+  group('A session the server ends while the app is in use', () {
+    testWidgets('Home goes to Login once, which says why once', (tester) async {
+      final auth = FakeAuthRepository(token: 'valid-token');
+      final app = await _pumpApp(
+        tester,
+        auth: auth,
+        caches: warmStartupCaches(),
+      );
+      await _advance(tester);
+      expect(app.location, RoutePaths.home);
+
+      // Several requests rejected at once.
+      _revoke(app);
+      _revoke(app);
+      await tester.pump();
+      _revoke(app);
+      await _advance(tester);
+
+      expect(app.location, RoutePaths.login);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(
+        app.visited.where((path) => path == RoutePaths.login),
+        hasLength(1),
+      );
+      expect(find.text(_sessionExpired), findsOneWidget);
+      // The token was already gone: no logout request.
+      expect(auth.loggedOut, isFalse);
+
+      // Shown once: gone after its time, and not again while Login stays.
+      await tester.pump(const Duration(seconds: 5));
+      await _advance(tester);
+      expect(find.text(_sessionExpired), findsNothing);
+      _revoke(app);
+      await _advance(tester);
+      expect(find.text(_sessionExpired), findsNothing);
+      expect(app.location, RoutePaths.login);
+    });
+
+    testWidgets('signing in again opens Home without the notice', (
+      tester,
+    ) async {
+      final app = await _pumpApp(
+        tester,
+        auth: FakeAuthRepository(token: 'valid-token'),
+        caches: warmStartupCaches(),
+      );
+      await _advance(tester);
+      _revoke(app);
+      await _advance(tester);
+      await tester.pump(const Duration(seconds: 5));
+      await _advance(tester);
+
+      await _signIn(app, tester, startupUser);
+      await _advance(tester);
+
+      expect(app.location, RoutePaths.home);
+      expect(find.text(_sessionExpired), findsNothing);
+    });
+
+    testWidgets('a session rejected while its data is prepared goes to Login, '
+        'not a stuck splash', (tester) async {
+      // Offline-looking start (the profile check timed out), so the session
+      // is restored from the cache; then the server rejects the token while
+      // the offline data is fetched.
+      final attendance = _RejectingAttendanceRepository();
+      final app = await _pumpApp(
+        tester,
+        auth: FakeAuthRepository(
+          token: 'revoked-token',
+          meResult: Failure(const RequestTimeoutException()),
+          cached: startupUser,
+        ),
+        attendance: attendance,
+        retry: appRetryPolicy,
+      );
+      attendance.onRevoked = () => _revoke(app);
+      await _advance(tester, frames: 20);
+
+      expect(attendance.dashboardCalls, greaterThan(0));
+      expect(app.location, RoutePaths.login);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.byType(StartupFailure), findsNothing);
+      expect(find.text(_sessionExpired), findsOneWidget);
+      // Nothing busy left on Login: the form is ready to sign in again.
+      expect(_busyLogin, findsNothing);
+    });
+
+    testWidgets('a manual logout from Home goes to Login without the notice', (
+      tester,
+    ) async {
+      final auth = FakeAuthRepository(token: 'valid-token');
+      final app = await _pumpApp(
+        tester,
+        auth: auth,
+        caches: warmStartupCaches(),
+      );
+      await _advance(tester);
+
+      await tester.tap(find.byTooltip('Keluar'));
+      await _advance(tester);
+
+      expect(app.location, RoutePaths.login);
+      expect(auth.loggedOut, isTrue);
+      expect(find.text(_sessionExpired), findsNothing);
+    });
+
+    testWidgets('a cold start with a rejected token signs out quietly, as '
+        'before', (tester) async {
+      final app = await _pumpApp(
+        tester,
+        auth: FakeAuthRepository(
+          token: 'expired-token',
+          meResult: Failure(const UnauthorizedException()),
+          cached: startupUser,
+        ),
+      );
+      await _advance(tester);
+
+      expect(app.location, RoutePaths.login);
+      expect(find.text(_sessionExpired), findsNothing);
+    });
   });
 
   group('Startup transitions', () {

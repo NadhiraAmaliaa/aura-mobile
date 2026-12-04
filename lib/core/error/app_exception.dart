@@ -41,7 +41,7 @@ class RequestTimeoutException extends AppException {
 /// 401 — authentication is missing, expired, or revoked.
 class UnauthorizedException extends AppException {
   const UnauthorizedException({
-    String message = 'Your session has expired. Please sign in again.',
+    String message = 'Sesi Anda telah berakhir. Silakan masuk kembali.',
     Object? cause,
   }) : super(message, cause: cause);
 }
