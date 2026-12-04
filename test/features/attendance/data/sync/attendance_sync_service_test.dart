@@ -143,6 +143,51 @@ class _GatedOfflineRepository implements AttendanceRepository {
       throw UnimplementedError();
 }
 
+/// The server's ordering rule: a check-out is refused (422) until the owner's
+/// check-in has been recorded. Each answer takes [latency]; the first
+/// [failCheckIns] check-ins fail as if offline.
+class _OrderingServer implements AttendanceRepository {
+  _OrderingServer({this.latency = Duration.zero, this.failCheckIns = 0});
+
+  final Duration latency;
+  int failCheckIns;
+  final _checkedIn = <int?>{};
+
+  /// Every sync received, in arrival order.
+  final sent = <String>[];
+
+  /// Check-outs refused because their check-in was not recorded yet.
+  final refused = <String>[];
+
+  @override
+  Future<ApiResult<AttendanceModel>> syncEvent(
+    AttendanceQueueEntry entry,
+  ) async {
+    await Future<void>.delayed(latency);
+    sent.add(entry.clientEventId);
+    if (entry.type == AttendanceEventType.checkIn) {
+      if (failCheckIns > 0) {
+        failCheckIns--;
+        return const Failure(NetworkException());
+      }
+      _checkedIn.add(entry.userId);
+      return Success(_ok);
+    }
+    if (!_checkedIn.contains(entry.userId)) {
+      refused.add(entry.clientEventId);
+      return Failure(
+        const ValidationException(
+          message: 'Anda harus Check In terlebih dahulu sebelum Check Out.',
+        ),
+      );
+    }
+    return Success(_ok);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
 /// In-memory [DashboardCacheStore] keyed by user id that counts writes and can
 /// be made to fail, to observe the post-sync dashboard update.
 class _FakeDashboardCache implements DashboardCacheStore {
@@ -626,6 +671,116 @@ void main() {
       expect(cache.saves, 2);
       expect(cache.byUser[_userId]!.today.attendance, checkedOut);
     });
+  });
+
+  group('enqueue keeps the capture order', () {
+    /// This morning's check-in, captured but not sent yet.
+    AttendanceQueueEntry morningCheckIn({
+      String id = 'in',
+      int owner = _userId,
+    }) => _entry(id, owner: owner, createdAt: DateTime(2026, 7, 12, 7, 55));
+
+    AttendanceQueueEntry eveningCheckOut({String id = 'out'}) =>
+        _checkOut(id, capturedAt: '2026-07-12T17:05:00+07:00');
+
+    test('a check-out waits for an older pending check-in, which is sent '
+        'first', () async {
+      await store.save(morningCheckIn());
+      final server = _OrderingServer();
+      final service = AttendanceSyncService(store, server);
+
+      final result = await service.enqueue(eveningCheckOut());
+
+      expect(server.sent, ['in', 'out']);
+      expect(server.refused, isEmpty);
+      expect(result.status, QueuedEventStatus.synced);
+      expect(store.entries['in']!.status, QueuedEventStatus.synced);
+      expect(store.entries['out']!.status, QueuedEventStatus.synced);
+    });
+
+    test('while the older check-in still fails, the check-out stays pending '
+        'and is not sent', () async {
+      await store.save(morningCheckIn());
+      final server = _OrderingServer(failCheckIns: 1);
+      final service = AttendanceSyncService(store, server);
+
+      final result = await service.enqueue(eveningCheckOut());
+
+      expect(server.sent, ['in']);
+      expect(server.refused, isEmpty);
+      expect(result.status, QueuedEventStatus.pending);
+      expect(store.entries['out']!.status, QueuedEventStatus.pending);
+
+      // The next flush sends both, in order.
+      await service.flush(_userId);
+      expect(server.sent, ['in', 'in', 'out']);
+      expect(server.refused, isEmpty);
+      expect(store.entries['out']!.status, QueuedEventStatus.synced);
+    });
+
+    test('with nothing older pending, only the new capture is sent, as '
+        'before', () async {
+      final server = _OrderingServer();
+      final service = AttendanceSyncService(store, server);
+
+      final result = await service.enqueue(morningCheckIn());
+
+      expect(server.sent, ['in']);
+      expect(result.status, QueuedEventStatus.synced);
+      expect(result.attempts, 1);
+    });
+
+    test("another user's pending capture does not hold it back", () async {
+      await store.save(morningCheckIn(id: 'other-in', owner: 8));
+      final server = _OrderingServer();
+      final service = AttendanceSyncService(store, server);
+
+      await service.enqueue(morningCheckIn());
+
+      expect(server.sent, ['in']);
+      expect(store.entries['other-in']!.status, QueuedEventStatus.pending);
+    });
+
+    test('an older capture already rejected does not hold it back', () async {
+      await store.save(
+        morningCheckIn(id: 'old').copyWith(status: QueuedEventStatus.rejected),
+      );
+      final server = _OrderingServer();
+      final service = AttendanceSyncService(store, server);
+
+      await service.enqueue(morningCheckIn());
+
+      expect(server.sent, ['in']);
+      expect(store.entries['old']!.status, QueuedEventStatus.rejected);
+    });
+
+    for (final failCheckIns in [0, 1]) {
+      test('triggers running at once never send a check-out before its '
+          'check-in ($failCheckIns check-in failure)', () async {
+        await store.save(morningCheckIn());
+        final server = _OrderingServer(
+          latency: const Duration(milliseconds: 5),
+          failCheckIns: failCheckIns,
+        );
+        final service = AttendanceSyncService(store, server);
+
+        // Session start, reconnect and the Presensi page all flushing while
+        // the check-out is captured.
+        await Future.wait([
+          service.flush(_userId),
+          service.enqueue(eveningCheckOut()),
+          service.flush(_userId),
+          service.flush(_userId),
+        ]);
+        await service.flush(_userId);
+
+        expect(server.refused, isEmpty);
+        expect(
+          store.entries.values.map((e) => e.status),
+          everyElement(QueuedEventStatus.synced),
+        );
+      });
+    }
   });
 
   // Regression: two near-simultaneous same-day offline check-out captures must

@@ -29,6 +29,8 @@ void sessionQueueSync(Ref ref) {
 
   // Keep the queue controller alive for the whole session (its connectivity
   // regain flush stays active) and drain anything left pending right now.
-  ref.watch(attendanceQueueControllerProvider);
+  // Listened to, not watched: every flush updates the controller's state, and
+  // watching it rebuilt this provider, which flushed again, endlessly.
+  ref.listen(attendanceQueueControllerProvider, (_, _) {});
   unawaited(ref.read(attendanceQueueControllerProvider.notifier).flush());
 }
