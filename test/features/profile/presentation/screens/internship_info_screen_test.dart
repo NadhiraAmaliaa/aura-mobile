@@ -22,6 +22,7 @@ const _intern = UserModel(
     nim: '1301223344',
     status: 'active',
     university: 'Universitas Sumatera Utara',
+    institutionType: InstitutionType.higherEducation,
     major: 'Teknik Informatika',
     program: 'Program Magang',
     division: 'Bagian Teknologi Informasi',
@@ -30,11 +31,13 @@ const _intern = UserModel(
   ),
 );
 
-/// Long values everywhere, to check wrapping on narrow screens.
+/// Long values everywhere, to check wrapping on narrow screens, and the
+/// longest labels: an unknown institution type names both identifiers.
 final _long = _intern.copyWith(
   name: 'Nadhira Amalia Putri dengan Nama yang Panjang',
   intern: _intern.intern!.copyWith(
     university: 'Institut Teknologi Sepuluh Nopember Surabaya',
+    institutionType: null,
     major: 'Sistem Informasi dan Teknologi Komputer',
     division: 'Bagian Optimalisasi dan Pengembangan Operasional Regional',
   ),
@@ -173,8 +176,8 @@ void main() {
     for (final (label, value) in [
       ('Nama', 'Bima Sakti Pratama'),
       ('NIM', '1301223344'),
-      ('Universitas', 'Universitas Sumatera Utara'),
-      ('Jurusan', 'Teknik Informatika'),
+      ('Institusi Pendidikan', 'Universitas Sumatera Utara'),
+      ('Program Studi', 'Teknik Informatika'),
       ('Program Magang', 'Program Magang'),
       ('Divisi', 'Bagian Teknologi Informasi'),
       ('Periode Magang', '2 Februari 2026 – 31 Juli 2026'),
@@ -198,6 +201,37 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'a school participant: NISN with its leading zeros, and Jurusan',
+    (tester) async {
+      await _pumpPage(
+        tester,
+        user: _intern.copyWith(
+          intern: _intern.intern!.copyWith(
+            nim: '0012345678',
+            university: 'SMK Negeri 1 Medan',
+            institutionType: InstitutionType.school,
+            major: 'Akuntansi',
+          ),
+        ),
+      );
+      for (final (label, value) in [
+        ('NISN', '0012345678'),
+        ('Institusi Pendidikan', 'SMK Negeri 1 Medan'),
+        ('Jurusan', 'Akuntansi'),
+      ]) {
+        expect(find.text(label, skipOffstage: false), findsOneWidget);
+        expect(find.text(value, skipOffstage: false), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(RegExp('^$label\\n$value\$')),
+          findsOneWidget,
+        );
+      }
+      expect(find.text('NIM', skipOffstage: false), findsNothing);
+      expect(find.text('Program Studi', skipOffstage: false), findsNothing);
+    },
+  );
+
   testWidgets('nothing on the page can be edited', (tester) async {
     await _pumpPage(tester);
     expect(find.byType(EditableText, skipOffstage: false), findsNothing);
@@ -211,8 +245,14 @@ void main() {
       user: const UserModel(id: 3, name: 'Aurelia Safanisa', role: 'intern'),
     );
     expect(find.text('Aurelia Safanisa'), findsOneWidget);
-    // NIM, Universitas, Jurusan, Program, Divisi, Periode and Status.
+    // NIM/NISN, Institusi Pendidikan, Program Studi/Jurusan, Program, Divisi,
+    // Periode and Status.
     expect(find.text('-', skipOffstage: false), findsNWidgets(7));
+    expect(find.text('NIM/NISN', skipOffstage: false), findsOneWidget);
+    expect(
+      find.text('Program Studi/Jurusan', skipOffstage: false),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -232,7 +272,6 @@ void main() {
     ('active', 'Aktif'),
     ('upcoming', 'Akan Datang'),
     ('completed', 'Selesai'),
-    ('inactive', 'Non Aktif'),
   ]) {
     testWidgets('status $status reads "$label", in a pill', (tester) async {
       await _pumpPage(
@@ -251,6 +290,21 @@ void main() {
       );
     });
   }
+
+  testWidgets('a legacy inactive status, no longer sent, reads "-"', (
+    tester,
+  ) async {
+    await _pumpPage(
+      tester,
+      user: _intern.copyWith(
+        intern: _intern.intern!.copyWith(status: 'inactive'),
+      ),
+    );
+    final pill = find.text('-', skipOffstage: false);
+    await _reveal(tester, pill);
+    expect(pill, findsOneWidget);
+    expect(find.text('Non Aktif', skipOffstage: false), findsNothing);
+  });
 
   for (final viewport in [
     (width: 320.0, height: 568.0),
@@ -273,12 +327,17 @@ void main() {
           expect(tester.takeException(), isNull);
 
           // Cards keep inside the page gutters, centred on tablets.
-          final card = _cardRect(tester, 'NIM');
+          final card = _cardRect(tester, 'Nama');
           expect(card.left, greaterThanOrEqualTo(16));
           expect(card.right, lessThanOrEqualTo(viewport.width - 16));
           expect(card.center.dx, closeTo(viewport.width / 2, 0.5));
           // Long values wrap in full: nothing is cut short.
           expect(find.text(_long.name), findsOneWidget);
+          expect(find.text('NIM/NISN'), findsOneWidget);
+          expect(
+            find.text('Program Studi/Jurusan', skipOffstage: false),
+            findsOneWidget,
+          );
           await _capturePreview(
             tester,
             'internship_${viewport.width.toInt()}x${viewport.height.toInt()}'

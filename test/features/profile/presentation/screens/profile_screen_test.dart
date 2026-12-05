@@ -24,7 +24,12 @@ const _intern = UserModel(
   id: 1,
   name: 'Aurelia Safanisa',
   role: 'intern',
-  intern: InternModel(id: 1, nim: '20304444', status: 'active'),
+  intern: InternModel(
+    id: 1,
+    nim: '20304444',
+    status: 'active',
+    institutionType: InstitutionType.higherEducation,
+  ),
 );
 
 const _withContact = UserModel(
@@ -37,6 +42,7 @@ const _withContact = UserModel(
     nim: '1301223344',
     phone: '081234567890',
     status: 'active',
+    institutionType: InstitutionType.higherEducation,
   ),
 );
 
@@ -422,6 +428,34 @@ void main() {
     );
   });
 
+  for (final (type, nim, pill) in [
+    (InstitutionType.school, '0012345678', '0012345678 (NISN)'),
+    (null, '20304444', '20304444 (NIM/NISN)'),
+  ]) {
+    testWidgets('names the identifier "$pill", also on a 320dp phone at 2x '
+        'text', (tester) async {
+      final user = _intern.copyWith(
+        intern: _intern.intern!.copyWith(institutionType: type, nim: nim),
+      );
+      await _pumpProfile(tester, user: user);
+      expect(find.text(pill), findsOneWidget);
+      expect(find.textContaining('(NIM)'), findsNothing);
+
+      await _pumpProfile(
+        tester,
+        user: user,
+        width: 320,
+        height: 568,
+        textScale: 2,
+      );
+      expect(tester.takeException(), isNull);
+      final card = tester.getRect(_cardOf('Aurelia Safanisa'));
+      final shown = tester.getRect(find.text(pill));
+      expect(shown.left, greaterThanOrEqualTo(card.left));
+      expect(shown.right, lessThanOrEqualTo(card.right));
+    });
+  }
+
   testWidgets('shows "-" for missing contacts and hides a missing NIM', (
     tester,
   ) async {
@@ -432,7 +466,7 @@ void main() {
       tester,
       user: const UserModel(id: 3, name: 'Admin AURA', role: 'admin'),
     );
-    expect(find.textContaining('(NIM)'), findsNothing);
+    expect(find.textContaining(RegExp(r'\((NIM|NISN)')), findsNothing);
     expect(find.text('Admin AURA'), findsOneWidget);
   });
 

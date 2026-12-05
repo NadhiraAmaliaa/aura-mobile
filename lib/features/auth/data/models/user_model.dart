@@ -29,7 +29,7 @@ abstract class UserModel with _$UserModel {
 /// The intern profile nested inside [UserModel].
 ///
 /// `status` mirrors the backend's effective status
-/// (`upcoming | active | completed | inactive`); dates are ISO `yyyy-MM-dd`
+/// (`upcoming | active | completed`, from the dates); dates are ISO `yyyy-MM-dd`
 /// strings as emitted by the API. [university], [major], [program] and
 /// [division] are the resolved master-data names surfaced for the profile's
 /// "Informasi Magang" screen.
