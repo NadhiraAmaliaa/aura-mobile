@@ -5,6 +5,7 @@ import '../../../../core/error/app_exception.dart';
 import '../../../../core/network/api_result.dart';
 import '../../../../shared/utils/indo_date.dart';
 import '../../../../shared/widgets/aura_form.dart';
+import '../../../../shared/widgets/aura_snack_bar.dart';
 import '../../data/models/leave_models.dart';
 import '../providers/leave_detail_notifier.dart';
 import '../providers/leave_download_notifier.dart';
@@ -560,8 +561,9 @@ class _DetailActions extends ConsumerWidget {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          SnackBar(
-            content: Text(preparingMessage),
+          auraSnackBar(
+            preparingMessage,
+            tone: AuraSnackTone.pending,
             duration: const Duration(minutes: 2),
           ),
         );
@@ -575,7 +577,9 @@ class _DetailActions extends ConsumerWidget {
       onFailure: (error) {
         messenger
           ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(error.message)));
+          ..showSnackBar(
+            auraSnackBar(error.message, tone: AuraSnackTone.error),
+          );
       },
     );
   }

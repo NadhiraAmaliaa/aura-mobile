@@ -10,6 +10,7 @@ import '../../../../core/device/trusted_time_service.dart';
 import '../../../../core/location/location_result.dart';
 import '../../../../shared/theme/system_bars.dart';
 import '../../../../shared/widgets/aura_dialog.dart';
+import '../../../../shared/widgets/aura_snack_bar.dart';
 import '../../data/local/attendance_queue_entry.dart';
 import '../../data/models/attendance_models.dart';
 import '../attendance_day.dart';
@@ -131,10 +132,10 @@ class _AttendancePresenceScreenState
     ref.read(trustedTimeStatusProvider.notifier).refresh();
   }
 
-  void _showSnack(String message) {
+  void _showSnack(String message, {required AuraSnackTone tone}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(auraSnackBar(message, tone: tone));
   }
 
   /// Surfaces a blocking business-rule failure (duplicate check-in, check-out
@@ -345,7 +346,10 @@ class _AttendancePresenceScreenState
     GeoPosition? position,
   ) async {
     if (position == null) {
-      _showSnack('Ambil lokasi Anda terlebih dahulu.');
+      _showSnack(
+        'Ambil lokasi Anda terlebih dahulu.',
+        tone: AuraSnackTone.warning,
+      );
       return null;
     }
     final offices = await ref.read(geofenceOfficesProvider.future);
@@ -379,9 +383,12 @@ class _AttendancePresenceScreenState
   }) {
     switch (entry.status) {
       case QueuedEventStatus.synced:
-        _showSnack(syncedMessage);
+        _showSnack(syncedMessage, tone: AuraSnackTone.success);
       case QueuedEventStatus.pending:
-        _showSnack('Absensi tersimpan. Akan dikirim otomatis saat online.');
+        _showSnack(
+          'Absensi tersimpan. Akan dikirim otomatis saat online.',
+          tone: AuraSnackTone.pending,
+        );
       case QueuedEventStatus.rejected:
         _showAlert(entry.lastError ?? 'Absensi ditolak oleh server.');
     }
@@ -697,19 +704,26 @@ class _PendingSyncNoticeState extends ConsumerState<_PendingSyncNotice> {
       if (!mounted) return;
 
       final String message;
+      final AuraSnackTone tone;
       if (summary.synced > 0 && summary.stillPending == 0) {
         message = '${summary.synced} absensi berhasil dikirim.';
+        tone = AuraSnackTone.success;
       } else if (summary.rejected > 0 && summary.stillPending == 0) {
         message = 'Absensi ditolak server. Periksa detailnya.';
+        tone = AuraSnackTone.error;
       } else if (summary.stillPending > 0) {
         message = 'Gagal mengirim: ${_pendingReason()}';
+        tone = AuraSnackTone.error;
       } else {
         message = 'Tidak ada absensi untuk dikirim.';
+        tone = AuraSnackTone.info;
       }
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      messenger.showSnackBar(auraSnackBar(message, tone: tone));
     } catch (error) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text('Gagal mengirim: $error')));
+      messenger.showSnackBar(
+        auraSnackBar('Gagal mengirim: $error', tone: AuraSnackTone.error),
+      );
     } finally {
       if (mounted) setState(() => _flushing = false);
     }

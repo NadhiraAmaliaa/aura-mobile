@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/error/app_exception.dart';
 import '../../../../core/network/api_result.dart';
 import '../../../../shared/widgets/aura_form.dart';
+import '../../../../shared/widgets/aura_snack_bar.dart';
 import '../../../auth/data/models/auth_models.dart';
 import '../../../auth/data/models/user_model.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
@@ -157,7 +158,10 @@ class _ContactEditScreenState extends ConsumerState<ContactEditScreen> {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
-            const SnackBar(content: Text('Kontak berhasil diperbarui.')),
+            auraSnackBar(
+              'Kontak berhasil diperbarui.',
+              tone: AuraSnackTone.success,
+            ),
           );
         context.pop();
       case Failure<UserModel>(:final exception):
@@ -173,7 +177,9 @@ class _ContactEditScreenState extends ConsumerState<ContactEditScreen> {
     }
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(exception.message)));
+      ..showSnackBar(
+        auraSnackBar(exception.message, tone: AuraSnackTone.error),
+      );
   }
 }
 

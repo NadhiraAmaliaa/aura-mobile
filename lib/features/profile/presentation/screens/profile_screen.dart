@@ -12,6 +12,7 @@ import '../../../../core/network/api_result.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../../shared/widgets/aura_dialog.dart';
 import '../../../../shared/widgets/aura_form.dart';
+import '../../../../shared/widgets/aura_snack_bar.dart';
 import '../../../auth/data/models/user_model.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../../auth/presentation/providers/auth_state.dart';
@@ -287,7 +288,11 @@ class _ProfileHeader extends ConsumerWidget {
       );
     } on Object {
       if (context.mounted) {
-        _showMessage(context, 'Tidak dapat mengakses kamera atau galeri.');
+        _showMessage(
+          context,
+          'Tidak dapat mengakses kamera atau galeri.',
+          tone: AuraSnackTone.error,
+        );
       }
       return;
     }
@@ -299,9 +304,16 @@ class _ProfileHeader extends ConsumerWidget {
     if (!context.mounted) return;
 
     result.fold(
-      onSuccess: (_) =>
-          _showMessage(context, 'Foto profil berhasil diperbarui.'),
-      onFailure: (error) => _showMessage(context, _errorMessage(error)),
+      onSuccess: (_) => _showMessage(
+        context,
+        'Foto profil berhasil diperbarui.',
+        tone: AuraSnackTone.success,
+      ),
+      onFailure: (error) => _showMessage(
+        context,
+        _errorMessage(error),
+        tone: AuraSnackTone.error,
+      ),
     );
   }
 
@@ -310,8 +322,16 @@ class _ProfileHeader extends ConsumerWidget {
     if (!context.mounted) return;
 
     result.fold(
-      onSuccess: (_) => _showMessage(context, 'Foto profil dihapus.'),
-      onFailure: (error) => _showMessage(context, _errorMessage(error)),
+      onSuccess: (_) => _showMessage(
+        context,
+        'Foto profil dihapus.',
+        tone: AuraSnackTone.success,
+      ),
+      onFailure: (error) => _showMessage(
+        context,
+        _errorMessage(error),
+        tone: AuraSnackTone.error,
+      ),
     );
   }
 
@@ -325,10 +345,14 @@ class _ProfileHeader extends ConsumerWidget {
     return error.message;
   }
 
-  void _showMessage(BuildContext context, String message) {
+  void _showMessage(
+    BuildContext context,
+    String message, {
+    required AuraSnackTone tone,
+  }) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(auraSnackBar(message, tone: tone));
   }
 }
 

@@ -541,6 +541,10 @@ void main() {
     final button = find.byType(FilledButton);
     expect(find.text('Menyiapkan surat…'), findsOneWidget);
     expect(
+      find.widgetWithIcon(SnackBar, Icons.schedule_rounded),
+      findsOneWidget,
+    );
+    expect(
       find.descendant(of: button, matching: find.text('Menyiapkan…')),
       findsOneWidget,
     );
@@ -561,6 +565,10 @@ void main() {
     notifier.gate!.complete();
     await tester.pumpAndSettle();
     expect(find.text('Surat siap dicetak atau disimpan.'), findsOneWidget);
+    expect(
+      find.widgetWithIcon(SnackBar, Icons.check_circle_outline_rounded),
+      findsOneWidget,
+    );
     expect(find.text('Buat & Cetak Surat'), findsOneWidget);
     expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
     expect(find.byType(SuratSubmitScreen), findsOneWidget);

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/error/app_exception.dart';
 import '../../../../core/network/api_result.dart';
 import '../../../../shared/widgets/aura_form.dart';
+import '../../../../shared/widgets/aura_snack_bar.dart';
 import '../../../auth/data/models/auth_models.dart';
 import '../providers/change_password_notifier.dart';
 import '../widgets/profile_form.dart';
@@ -165,7 +166,10 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
-            const SnackBar(content: Text('Kata sandi berhasil diperbarui.')),
+            auraSnackBar(
+              'Kata sandi berhasil diperbarui.',
+              tone: AuraSnackTone.success,
+            ),
           );
         context.pop();
       case Failure<void>(:final exception):
@@ -181,7 +185,9 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
     }
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(exception.message)));
+      ..showSnackBar(
+        auraSnackBar(exception.message, tone: AuraSnackTone.error),
+      );
   }
 }
 

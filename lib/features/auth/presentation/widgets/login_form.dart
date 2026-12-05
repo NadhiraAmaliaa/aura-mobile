@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/app_exception.dart';
+import '../../../../shared/widgets/aura_snack_bar.dart';
 import '../../data/models/university_model.dart';
 import '../providers/auth_notifier.dart';
 import '../providers/auth_state.dart';
@@ -38,8 +39,9 @@ class _LoginFormState extends ConsumerState<LoginForm> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
-            content: Text('Sesi Anda telah berakhir. Silakan masuk kembali.'),
+          auraSnackBar(
+            'Sesi Anda telah berakhir. Silakan masuk kembali.',
+            tone: AuraSnackTone.warning,
           ),
         );
     });
@@ -85,7 +87,7 @@ class _LoginFormState extends ConsumerState<LoginForm> {
             : 'An unexpected error occurred.';
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(message)));
+          ..showSnackBar(auraSnackBar(message, tone: AuraSnackTone.error));
       }
     });
 
