@@ -7,6 +7,7 @@ import '../../../../core/error/app_exception.dart';
 import '../../../../shared/utils/indo_date.dart';
 import '../../../../shared/widgets/aura_form.dart';
 import '../../../../shared/widgets/aura_notice.dart';
+import '../../../../shared/widgets/aura_state_view.dart';
 import '../../data/models/leave_models.dart';
 import '../providers/leave_list_notifier.dart';
 import '../providers/leave_list_state.dart';
@@ -340,17 +341,9 @@ class _EmptyView extends StatelessWidget {
       padding: const EdgeInsets.all(32),
       children: [
         const SizedBox(height: 160),
-        const Icon(Icons.inbox_outlined, size: 56, color: AuraForm.bodyMuted),
+        const AuraStateIcon.empty(Icons.inbox_outlined),
         const SizedBox(height: 16),
-        Text(
-          message,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: AuraForm.heading,
-            fontSize: 14,
-            height: 1.4,
-          ),
-        ),
+        Text(message, textAlign: TextAlign.center, style: AuraStateText.quiet),
       ],
     );
   }
@@ -364,33 +357,19 @@ class _ErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return ListView(
       padding: const EdgeInsets.all(32),
       children: [
         const SizedBox(height: 160),
-        Icon(
-          Icons.cloud_off_outlined,
-          size: 56,
-          color: theme.colorScheme.error,
-        ),
+        const AuraStateIcon.error(Icons.cloud_off_outlined),
         const SizedBox(height: 16),
         Text(
           message,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: AuraForm.heading,
-            fontSize: 14,
-            height: 1.4,
-          ),
+          style: AuraStateText.message,
         ),
         const SizedBox(height: 16),
-        Center(
-          child: FilledButton.tonal(
-            onPressed: onRetry,
-            child: const Text('Coba lagi'),
-          ),
-        ),
+        Center(child: AuraRetryButton(onPressed: onRetry)),
       ],
     );
   }
