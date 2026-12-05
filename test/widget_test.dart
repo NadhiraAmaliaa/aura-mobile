@@ -72,7 +72,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(MaterialApp), findsOneWidget);
-    expect(find.text('Username (NIM)'), findsOneWidget);
-    expect(find.text('Log in'), findsOneWidget);
+    expect(find.text('Username (NIM/NISN)'), findsOneWidget);
+    expect(find.text('Login'), findsOneWidget);
   });
 }
