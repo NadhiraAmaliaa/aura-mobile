@@ -126,7 +126,7 @@ Future<_Queue> _send(WidgetTester tester, _Queue queue) async {
   // settling.
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 100));
-  expect(find.text('1 absensi menunggu dikirim.'), findsOneWidget);
+  expect(find.text('Menunggu sinkronisasi'), findsOneWidget);
   // The page's own send on opening shows nothing.
   expect(find.byType(SnackBar), findsNothing);
 

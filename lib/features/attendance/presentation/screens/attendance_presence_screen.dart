@@ -10,6 +10,7 @@ import '../../../../core/device/trusted_time_service.dart';
 import '../../../../core/location/location_result.dart';
 import '../../../../shared/theme/system_bars.dart';
 import '../../../../shared/widgets/aura_dialog.dart';
+import '../../../../shared/widgets/aura_notice.dart';
 import '../../../../shared/widgets/aura_snack_bar.dart';
 import '../../data/local/attendance_queue_entry.dart';
 import '../../data/models/attendance_models.dart';
@@ -750,40 +751,44 @@ class _PendingSyncNoticeState extends ConsumerState<_PendingSyncNotice> {
     final pending = ref.watch(pendingAttendanceCountProvider);
     if (pending == 0) return const SizedBox.shrink();
 
-    final theme = Theme.of(context);
+    const colors = AuraNotice.warning;
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.tertiaryContainer,
-          borderRadius: BorderRadius.circular(12),
-        ),
+        padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+        decoration: AuraNotice.card(colors),
         child: Row(
           children: [
-            Icon(
-              Icons.cloud_upload_outlined,
-              size: 20,
-              color: theme.colorScheme.onTertiaryContainer,
-            ),
-            const SizedBox(width: 10),
+            Icon(Icons.cloud_upload_outlined, size: 20, color: colors.ink),
+            const SizedBox(width: 12),
             Expanded(
-              child: Text(
-                '$pending absensi menunggu dikirim.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onTertiaryContainer,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Menunggu sinkronisasi',
+                    style: AuraNotice.title(colors),
+                  ),
+                  Text(
+                    'Absensi tersimpan di perangkat.',
+                    style: AuraNotice.body(colors),
+                  ),
+                ],
               ),
             ),
             TextButton(
               onPressed: _flushing ? null : _flush,
+              style: AuraNotice.action(colors),
               child: _flushing
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: colors.ink,
+                      ),
                     )
-                  : const Text('Kirim'),
+                  : const Text('Kirim', style: AuraNotice.actionLabel),
             ),
           ],
         ),
@@ -997,70 +1002,83 @@ class _LocationErrorNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final serviceDisabled = error.kind == LocationFailureKind.serviceDisabled;
     final deniedForever =
         error.kind == LocationFailureKind.permissionDeniedForever;
     final mocked = error.kind == LocationFailureKind.mocked;
+    // Amber when the user can fix a setting, red for a failure or a mocked
+    // location.
+    final colors = switch (error.kind) {
+      LocationFailureKind.serviceDisabled ||
+      LocationFailureKind.permissionDenied ||
+      LocationFailureKind.permissionDeniedForever => AuraNotice.warning,
+      _ => AuraNotice.error,
+    };
+    final action = AuraNotice.action(colors);
+    const label = AuraNotice.actionLabel;
 
     return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.errorContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 4),
+      decoration: AuraNotice.card(colors),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Icon(
-                mocked ? Icons.gps_off : Icons.location_off,
-                color: theme.colorScheme.onErrorContainer,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  error.message,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onErrorContainer,
-                  ),
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  mocked ? Icons.gps_off : Icons.location_off,
+                  size: 20,
+                  color: colors.ink,
                 ),
-              ),
-            ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(error.message, style: AuraNotice.body(colors)),
+                ),
+              ],
+            ),
           ),
           if (mocked)
             Padding(
-              padding: const EdgeInsets.only(top: 4, left: 34),
+              padding: const EdgeInsets.only(top: 6, left: 32, right: 6),
               child: Text(
                 'Check In dan Check Out dinonaktifkan selama lokasi '
                 'tidak dapat diverifikasi.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onErrorContainer,
+                style: AuraNotice.body(colors).copyWith(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w400,
                   fontStyle: FontStyle.italic,
                 ),
               ),
             ),
-          const SizedBox(height: 4),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               if (serviceDisabled) ...[
                 TextButton(
                   onPressed: onOpenLocationSettings,
-                  child: const Text('Buka Pengaturan'),
+                  style: action,
+                  child: const Text('Buka Pengaturan', style: label),
                 ),
                 TextButton(
                   onPressed: onRetry,
-                  child: const Text('Aktifkan GPS'),
+                  style: action,
+                  child: const Text('Aktifkan GPS', style: label),
                 ),
               ] else if (deniedForever)
                 TextButton(
                   onPressed: onOpenAppSettings,
-                  child: const Text('Buka Pengaturan'),
+                  style: action,
+                  child: const Text('Buka Pengaturan', style: label),
                 )
               else
-                TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
+                TextButton(
+                  onPressed: onRetry,
+                  style: action,
+                  child: const Text('Coba lagi', style: label),
+                ),
             ],
           ),
         ],

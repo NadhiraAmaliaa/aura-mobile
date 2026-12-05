@@ -532,7 +532,7 @@ class _PendingNotice extends ConsumerWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              '$count absensi menunggu sinkronisasi. Data tersimpan di perangkat.',
+              'Absensi tersimpan dan menunggu sinkronisasi.',
               style: const TextStyle(fontSize: 12, color: Color(0xFFFFDEA0)),
             ),
           ),

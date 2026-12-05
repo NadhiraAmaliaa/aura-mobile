@@ -6,6 +6,7 @@ import '../../../../app/router/routes.dart';
 import '../../../../core/error/app_exception.dart';
 import '../../../../shared/utils/indo_date.dart';
 import '../../../../shared/widgets/aura_form.dart';
+import '../../../../shared/widgets/aura_notice.dart';
 import '../../data/models/leave_models.dart';
 import '../providers/leave_list_notifier.dart';
 import '../providers/leave_list_state.dart';
@@ -111,26 +112,23 @@ class _OfflineBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    const colors = AuraNotice.info;
+    // Still a full-width strip in the same place, in the information blue.
     return Container(
       width: double.infinity,
-      color: scheme.secondaryContainer,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        color: colors.background,
+        border: Border(bottom: BorderSide(color: colors.border)),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
       child: Row(
         children: [
-          Icon(
-            Icons.cloud_off_outlined,
-            size: 18,
-            color: scheme.onSecondaryContainer,
-          ),
-          const SizedBox(width: 8),
+          Icon(Icons.cloud_off_outlined, size: 18, color: colors.ink),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               'Anda sedang offline. Menampilkan data terakhir yang tersimpan.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSecondaryContainer,
-              ),
+              style: AuraNotice.body(colors).copyWith(fontSize: 13),
             ),
           ),
         ],
