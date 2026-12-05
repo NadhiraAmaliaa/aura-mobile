@@ -5,6 +5,8 @@ import '../../../../core/error/app_exception.dart';
 import '../../../../core/network/api_result.dart';
 import '../../../../shared/utils/indo_date.dart';
 import '../../../../shared/widgets/aura_form.dart';
+import '../../../../shared/widgets/aura_snack_bar.dart';
+import '../../../../shared/widgets/aura_state_view.dart';
 import '../../data/models/leave_models.dart';
 import '../providers/leave_detail_notifier.dart';
 import '../providers/leave_download_notifier.dart';
@@ -560,8 +562,9 @@ class _DetailActions extends ConsumerWidget {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          SnackBar(
-            content: Text(preparingMessage),
+          auraSnackBar(
+            preparingMessage,
+            tone: AuraSnackTone.pending,
             duration: const Duration(minutes: 2),
           ),
         );
@@ -575,7 +578,9 @@ class _DetailActions extends ConsumerWidget {
       onFailure: (error) {
         messenger
           ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(error.message)));
+          ..showSnackBar(
+            auraSnackBar(error.message, tone: AuraSnackTone.error),
+          );
       },
     );
   }
@@ -603,33 +608,19 @@ class _ErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return ListView(
       padding: const EdgeInsets.all(32),
       children: [
         const SizedBox(height: 160),
-        Icon(
-          Icons.cloud_off_outlined,
-          size: 56,
-          color: theme.colorScheme.error,
-        ),
+        const AuraStateIcon.error(Icons.cloud_off_outlined),
         const SizedBox(height: 16),
         Text(
           message,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: AuraForm.heading,
-            fontSize: 14,
-            height: 1.4,
-          ),
+          style: AuraStateText.message,
         ),
         const SizedBox(height: 16),
-        Center(
-          child: FilledButton.tonal(
-            onPressed: onRetry,
-            child: const Text('Coba lagi'),
-          ),
-        ),
+        Center(child: AuraRetryButton(onPressed: onRetry)),
       ],
     );
   }

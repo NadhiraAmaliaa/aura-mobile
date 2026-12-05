@@ -571,6 +571,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('NIM atau password salah.'), findsOneWidget);
+    expect(
+      find.widgetWithIcon(SnackBar, Icons.error_outline_rounded),
+      findsOneWidget,
+    );
   });
 
   testWidgets('offers a retry when universities fail to load', (tester) async {

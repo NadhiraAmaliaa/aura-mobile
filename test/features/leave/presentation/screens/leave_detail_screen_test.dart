@@ -640,6 +640,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(files.actions, ['pdf']);
     expect(find.text('Menyiapkan PDF…'), findsOneWidget);
+    expect(
+      find.widgetWithIcon(SnackBar, Icons.schedule_rounded),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<SnackBar>(find.byType(SnackBar)).duration,
+      const Duration(minutes: 2),
+    );
     expect(tester.widget<FilledButton>(print).onPressed, isNull);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text('Cetak PDF'), findsOneWidget);
@@ -648,6 +656,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Menyiapkan PDF…'), findsNothing);
     expect(find.text('Gagal mengunduh.'), findsOneWidget);
+    expect(
+      find.widgetWithIcon(SnackBar, Icons.error_outline_rounded),
+      findsOneWidget,
+    );
   });
 
   testWidgets('keeps the loading, error, retry and pull-to-refresh', (

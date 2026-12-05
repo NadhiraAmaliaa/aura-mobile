@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/error/app_exception.dart';
 import '../../../../core/network/api_result.dart';
 import '../../../../shared/widgets/aura_form.dart';
+import '../../../../shared/widgets/aura_snack_bar.dart';
 import '../../data/models/leave_submission.dart';
 import '../providers/leave_submit_notifier.dart';
 
@@ -393,7 +394,10 @@ class _LeaveSubmitScreenState extends ConsumerState<LeaveSubmitScreen> {
 
       result.fold(
         onSuccess: (_) {
-          _showSnack('Pengajuan berhasil dikirim.');
+          _showSnack(
+            'Pengajuan berhasil dikirim.',
+            tone: AuraSnackTone.success,
+          );
           context.pop();
         },
         onFailure: (error) {
@@ -402,7 +406,7 @@ class _LeaveSubmitScreenState extends ConsumerState<LeaveSubmitScreen> {
             // without field errors carries an unmodifiable empty map.
             setState(() => _serverErrors = Map.of(error.errors));
           }
-          _showSnack(error.message);
+          _showSnack(error.message, tone: AuraSnackTone.error);
         },
       );
     } finally {
@@ -441,10 +445,10 @@ class _LeaveSubmitScreenState extends ConsumerState<LeaveSubmitScreen> {
     return '$bytes B';
   }
 
-  void _showSnack(String message) {
+  void _showSnack(String message, {required AuraSnackTone tone}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(auraSnackBar(message, tone: tone));
   }
 }
 

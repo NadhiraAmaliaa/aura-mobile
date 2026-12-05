@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/error/app_exception.dart';
 import '../../../../core/network/api_result.dart';
 import '../../../../shared/widgets/aura_form.dart';
+import '../../../../shared/widgets/aura_snack_bar.dart';
 import '../../data/models/surat_submission.dart';
 import '../providers/surat_submit_notifier.dart';
 
@@ -204,7 +205,7 @@ class _SuratSubmitScreenState extends ConsumerState<SuratSubmitScreen> {
     );
 
     setState(() => _isSubmitting = true);
-    _showSnack('Menyiapkan surat…');
+    _showSnack('Menyiapkan surat…', tone: AuraSnackTone.pending);
     try {
       final result = await ref
           .read(suratSubmitProvider.notifier)
@@ -212,14 +213,17 @@ class _SuratSubmitScreenState extends ConsumerState<SuratSubmitScreen> {
       if (!mounted) return;
 
       result.fold(
-        onSuccess: (_) => _showSnack('Surat siap dicetak atau disimpan.'),
+        onSuccess: (_) => _showSnack(
+          'Surat siap dicetak atau disimpan.',
+          tone: AuraSnackTone.success,
+        ),
         onFailure: (error) {
           if (error is ValidationException) {
             // A copy: entries are removed as fields change, and a 422
             // without field errors carries an unmodifiable empty map.
             setState(() => _serverErrors = Map.of(error.errors));
           }
-          _showSnack(error.message);
+          _showSnack(error.message, tone: AuraSnackTone.error);
         },
       );
     } finally {
@@ -232,9 +236,9 @@ class _SuratSubmitScreenState extends ConsumerState<SuratSubmitScreen> {
       '${time.hour.toString().padLeft(2, '0')}:'
       '${time.minute.toString().padLeft(2, '0')}';
 
-  void _showSnack(String message) {
+  void _showSnack(String message, {required AuraSnackTone tone}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(auraSnackBar(message, tone: tone));
   }
 }

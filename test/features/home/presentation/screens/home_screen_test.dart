@@ -331,7 +331,7 @@ void main() {
       expect(find.text('07:37'), findsNothing);
       // A pending capture stays a separate notice, never a confirmed time.
       expect(
-        find.textContaining('1 absensi menunggu sinkronisasi'),
+        find.text('Absensi tersimpan dan menunggu sinkronisasi.'),
         findsOneWidget,
       );
       // Presentation only: the cached snapshot itself is left intact.
@@ -385,7 +385,7 @@ void main() {
       ),
     );
     expect(
-      find.textContaining('2 absensi menunggu sinkronisasi'),
+      find.text('Absensi tersimpan dan menunggu sinkronisasi.'),
       findsOneWidget,
     );
     expect(find.text('--:--'), findsNWidgets(2));

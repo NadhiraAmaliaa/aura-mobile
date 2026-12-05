@@ -155,6 +155,10 @@ void main() {
 
       // Precondition: the backend recorded it and the refresh timed out.
       expect(find.text('Check In berhasil.'), findsOneWidget);
+      expect(
+        find.widgetWithIcon(SnackBar, Icons.check_circle_outline_rounded),
+        findsOneWidget,
+      );
       expect(backend.calls, [
         'GET /attendance/dashboard',
         'POST /attendance/check-in',
@@ -199,6 +203,10 @@ void main() {
 
       // Precondition: the backend recorded it and the refresh timed out.
       expect(find.text('Check Out berhasil.'), findsOneWidget);
+      expect(
+        find.widgetWithIcon(SnackBar, Icons.check_circle_outline_rounded),
+        findsOneWidget,
+      );
       expect(backend.calls, [
         'GET /attendance/dashboard',
         'POST /attendance/check-out',

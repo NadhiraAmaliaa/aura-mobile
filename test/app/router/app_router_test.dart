@@ -667,6 +667,10 @@ void main() {
         hasLength(1),
       );
       expect(find.text(_sessionExpired), findsOneWidget);
+      expect(
+        find.widgetWithIcon(SnackBar, Icons.warning_amber_rounded),
+        findsOneWidget,
+      );
       // The token was already gone: no logout request.
       expect(auth.loggedOut, isFalse);
 

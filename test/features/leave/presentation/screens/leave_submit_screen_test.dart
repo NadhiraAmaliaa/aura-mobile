@@ -578,6 +578,10 @@ void main() {
     notifier.gate!.complete();
     await tester.pumpAndSettle();
     expect(find.text('Pengajuan berhasil dikirim.'), findsOneWidget);
+    expect(
+      find.widgetWithIcon(SnackBar, Icons.check_circle_outline_rounded),
+      findsOneWidget,
+    );
     expect(find.text('Landing'), findsOneWidget);
   });
 

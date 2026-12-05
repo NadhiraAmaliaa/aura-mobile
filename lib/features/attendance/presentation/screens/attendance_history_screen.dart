@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/error/app_exception.dart';
 import '../../../../shared/theme/system_bars.dart';
 import '../../../../shared/utils/indo_date.dart';
+import '../../../../shared/widgets/aura_state_view.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../../auth/presentation/providers/auth_state.dart';
 import '../../data/models/attendance_models.dart';
@@ -867,12 +868,12 @@ class _EmptyView extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
       child: Column(
         children: [
-          const Icon(Icons.event_note_outlined, size: 48, color: _bodyMuted),
+          const AuraStateIcon.empty(Icons.event_note_outlined),
           const SizedBox(height: 12),
           Text(
             'Belum ada riwayat presensi pada ${formatAttendanceMonth(month)}.',
             textAlign: TextAlign.center,
-            style: const TextStyle(color: _bodyMuted, fontSize: 14),
+            style: AuraStateText.quiet,
           ),
         ],
       ),
@@ -892,18 +893,15 @@ class _ErrorView extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
       child: Column(
         children: [
-          Icon(
-            Icons.cloud_off_outlined,
-            size: 48,
-            color: Theme.of(context).colorScheme.error,
-          ),
+          const AuraStateIcon.error(Icons.cloud_off_outlined),
           const SizedBox(height: 12),
-          Text(message, textAlign: TextAlign.center),
-          const SizedBox(height: 16),
-          FilledButton.tonal(
-            onPressed: onRetry,
-            child: const Text('Coba lagi'),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: AuraStateText.message,
           ),
+          const SizedBox(height: 16),
+          AuraRetryButton(onPressed: onRetry),
         ],
       ),
     );

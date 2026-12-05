@@ -368,6 +368,10 @@ void main() {
       contact.gate!.complete();
       await tester.pumpAndSettle();
       expect(find.text('Kontak berhasil diperbarui.'), findsOneWidget);
+      expect(
+        find.widgetWithIcon(SnackBar, Icons.check_circle_outline_rounded),
+        findsOneWidget,
+      );
       expect(find.text('Halaman Profil'), findsOneWidget);
     });
 
@@ -505,6 +509,10 @@ void main() {
       password.gate!.complete();
       await tester.pumpAndSettle();
       expect(find.text('Kata sandi berhasil diperbarui.'), findsOneWidget);
+      expect(
+        find.widgetWithIcon(SnackBar, Icons.check_circle_outline_rounded),
+        findsOneWidget,
+      );
       expect(find.text('Halaman Profil'), findsOneWidget);
     });
 

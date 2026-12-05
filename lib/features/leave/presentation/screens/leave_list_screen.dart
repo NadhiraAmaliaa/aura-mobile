@@ -6,6 +6,8 @@ import '../../../../app/router/routes.dart';
 import '../../../../core/error/app_exception.dart';
 import '../../../../shared/utils/indo_date.dart';
 import '../../../../shared/widgets/aura_form.dart';
+import '../../../../shared/widgets/aura_notice.dart';
+import '../../../../shared/widgets/aura_state_view.dart';
 import '../../data/models/leave_models.dart';
 import '../providers/leave_list_notifier.dart';
 import '../providers/leave_list_state.dart';
@@ -111,26 +113,23 @@ class _OfflineBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    const colors = AuraNotice.info;
+    // Still a full-width strip in the same place, in the information blue.
     return Container(
       width: double.infinity,
-      color: scheme.secondaryContainer,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        color: colors.background,
+        border: Border(bottom: BorderSide(color: colors.border)),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
       child: Row(
         children: [
-          Icon(
-            Icons.cloud_off_outlined,
-            size: 18,
-            color: scheme.onSecondaryContainer,
-          ),
-          const SizedBox(width: 8),
+          Icon(Icons.cloud_off_outlined, size: 18, color: colors.ink),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               'Anda sedang offline. Menampilkan data terakhir yang tersimpan.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSecondaryContainer,
-              ),
+              style: AuraNotice.body(colors).copyWith(fontSize: 13),
             ),
           ),
         ],
@@ -342,17 +341,9 @@ class _EmptyView extends StatelessWidget {
       padding: const EdgeInsets.all(32),
       children: [
         const SizedBox(height: 160),
-        const Icon(Icons.inbox_outlined, size: 56, color: AuraForm.bodyMuted),
+        const AuraStateIcon.empty(Icons.inbox_outlined),
         const SizedBox(height: 16),
-        Text(
-          message,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: AuraForm.heading,
-            fontSize: 14,
-            height: 1.4,
-          ),
-        ),
+        Text(message, textAlign: TextAlign.center, style: AuraStateText.quiet),
       ],
     );
   }
@@ -366,33 +357,19 @@ class _ErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return ListView(
       padding: const EdgeInsets.all(32),
       children: [
         const SizedBox(height: 160),
-        Icon(
-          Icons.cloud_off_outlined,
-          size: 56,
-          color: theme.colorScheme.error,
-        ),
+        const AuraStateIcon.error(Icons.cloud_off_outlined),
         const SizedBox(height: 16),
         Text(
           message,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: AuraForm.heading,
-            fontSize: 14,
-            height: 1.4,
-          ),
+          style: AuraStateText.message,
         ),
         const SizedBox(height: 16),
-        Center(
-          child: FilledButton.tonal(
-            onPressed: onRetry,
-            child: const Text('Coba lagi'),
-          ),
-        ),
+        Center(child: AuraRetryButton(onPressed: onRetry)),
       ],
     );
   }

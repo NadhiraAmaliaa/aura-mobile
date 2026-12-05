@@ -9,6 +9,10 @@ import '../../../../core/device/device_time_settings.dart';
 import '../../../../core/device/trusted_time_service.dart';
 import '../../../../core/location/location_result.dart';
 import '../../../../shared/theme/system_bars.dart';
+import '../../../../shared/widgets/aura_dialog.dart';
+import '../../../../shared/widgets/aura_form.dart';
+import '../../../../shared/widgets/aura_notice.dart';
+import '../../../../shared/widgets/aura_snack_bar.dart';
 import '../../data/local/attendance_queue_entry.dart';
 import '../../data/models/attendance_models.dart';
 import '../attendance_day.dart';
@@ -33,11 +37,27 @@ const _workModeWfo = 'wfo';
 enum _PendingAction { checkIn, checkOut }
 
 /// Selectable attendance types shown in the "JENIS ABSENSI" sheet.
-const _attendanceTypes = <({String value, String label, String hint})>[
-  (value: _workModeWfo, label: 'WFO', hint: 'Bekerja dari kantor'),
-  (value: 'wfh', label: 'WFH', hint: 'Bekerja dari rumah'),
-  (value: 'dinas', label: 'Dinas', hint: 'Dinas luar / tugas lapangan'),
-];
+const _attendanceTypes =
+    <({String value, String label, String hint, IconData icon})>[
+      (
+        value: _workModeWfo,
+        label: 'WFO',
+        hint: 'Bekerja dari kantor',
+        icon: Icons.apartment_outlined,
+      ),
+      (
+        value: 'wfh',
+        label: 'WFH',
+        hint: 'Bekerja dari rumah',
+        icon: Icons.home_outlined,
+      ),
+      (
+        value: 'dinas',
+        label: 'Dinas',
+        hint: 'Dinas luar / tugas lapangan',
+        icon: Icons.business_center_outlined,
+      ),
+    ];
 
 // Presensi palette. Heading and page background are the AURA tokens used on
 // Home, Dashboard and History; the date card colours come from the approved
@@ -130,10 +150,10 @@ class _AttendancePresenceScreenState
     ref.read(trustedTimeStatusProvider.notifier).refresh();
   }
 
-  void _showSnack(String message) {
+  void _showSnack(String message, {required AuraSnackTone tone}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(auraSnackBar(message, tone: tone));
   }
 
   /// Surfaces a blocking business-rule failure (duplicate check-in, check-out
@@ -147,13 +167,15 @@ class _AttendancePresenceScreenState
     if (!mounted) return;
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
+      builder: (dialogContext) => AuraAlertDialog(
+        tone: AuraDialogTone.error,
+        icon: Icons.error_outline,
+        title: title,
+        message: message,
         actions: [
-          TextButton(
+          AuraDialogAction(
+            label: 'Mengerti',
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Mengerti'),
           ),
         ],
       ),
@@ -161,10 +183,10 @@ class _AttendancePresenceScreenState
   }
 
   Future<void> _onCheckInPressed() async {
-    final type = await showModalBottomSheet<String>(
+    // Tapping outside or Back closes it with no type, as the sheet did.
+    final type = await showDialog<String>(
       context: context,
-      showDragHandle: true,
-      builder: (_) => const _AttendanceTypeSheet(),
+      builder: (_) => const _AttendanceTypeDialog(),
     );
     if (type == null || !mounted) return;
 
@@ -342,7 +364,10 @@ class _AttendancePresenceScreenState
     GeoPosition? position,
   ) async {
     if (position == null) {
-      _showSnack('Ambil lokasi Anda terlebih dahulu.');
+      _showSnack(
+        'Ambil lokasi Anda terlebih dahulu.',
+        tone: AuraSnackTone.warning,
+      );
       return null;
     }
     final offices = await ref.read(geofenceOfficesProvider.future);
@@ -376,9 +401,12 @@ class _AttendancePresenceScreenState
   }) {
     switch (entry.status) {
       case QueuedEventStatus.synced:
-        _showSnack(syncedMessage);
+        _showSnack(syncedMessage, tone: AuraSnackTone.success);
       case QueuedEventStatus.pending:
-        _showSnack('Absensi tersimpan. Akan dikirim otomatis saat online.');
+        _showSnack(
+          'Absensi tersimpan. Akan dikirim otomatis saat online.',
+          tone: AuraSnackTone.pending,
+        );
       case QueuedEventStatus.rejected:
         _showAlert(entry.lastError ?? 'Absensi ditolak oleh server.');
     }
@@ -612,59 +640,170 @@ class _AttendancePresenceScreenState
   }
 }
 
-/// Bottom sheet that asks the user which type of attendance to record.
-class _AttendanceTypeSheet extends StatefulWidget {
-  const _AttendanceTypeSheet();
+/// A centred dialog that asks which type of attendance to record: one card per
+/// type, WFO chosen to start with. "Absen" closes it with the chosen type;
+/// tapping outside or Back closes it with none.
+class _AttendanceTypeDialog extends StatefulWidget {
+  const _AttendanceTypeDialog();
 
   @override
-  State<_AttendanceTypeSheet> createState() => _AttendanceTypeSheetState();
+  State<_AttendanceTypeDialog> createState() => _AttendanceTypeDialogState();
 }
 
-class _AttendanceTypeSheetState extends State<_AttendanceTypeSheet> {
+class _AttendanceTypeDialogState extends State<_AttendanceTypeDialog> {
   String _selected = _attendanceTypes.first.value;
+
+  static const _blueTint = Color(0xFFE3EEFF);
+  static const _blue = Color(0xFF3D72C9);
+
+  // Zero letter spacing overrides the inherited M3 tracking, as on the AURA
+  // pages; styled on the Text so it keeps the theme's font family.
+  static const _titleStyle = TextStyle(
+    color: AuraForm.heading,
+    fontSize: 17,
+    fontWeight: FontWeight.w700,
+    height: 1.3,
+    letterSpacing: 0.4,
+  );
+  static const _labelStyle = TextStyle(
+    color: AuraForm.heading,
+    fontSize: 15,
+    fontWeight: FontWeight.w700,
+    height: 1.3,
+    letterSpacing: 0,
+  );
+  static const _hintStyle = TextStyle(
+    color: AuraForm.bodyMuted,
+    fontSize: 13,
+    height: 1.35,
+    letterSpacing: 0,
+  );
+
+  static final _radioFill = WidgetStateProperty.resolveWith(
+    (states) => states.contains(WidgetState.selected)
+        ? AuraForm.navy
+        : AuraForm.bodyMuted,
+  );
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'JENIS ABSENSI',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium?.copyWith(
+    return AlertDialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: Colors.transparent,
+      clipBehavior: Clip.antiAlias,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(20)),
+      ),
+      // On small screens or with large text the title and cards scroll and
+      // "Absen" stays in view.
+      scrollable: true,
+      titlePadding: EdgeInsets.zero,
+      contentPadding: EdgeInsets.zero,
+      actionsPadding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+      title: const Padding(
+        padding: EdgeInsets.fromLTRB(24, 24, 24, 4),
+        child: Text(
+          'JENIS ABSENSI',
+          textAlign: TextAlign.center,
+          style: _titleStyle,
+        ),
+      ),
+      content: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+        child: RadioGroup<String>(
+          groupValue: _selected,
+          onChanged: (value) {
+            if (value != null) setState(() => _selected = value);
+          },
+          child: Column(
+            children: [
+              for (var i = 0; i < _attendanceTypes.length; i++) ...[
+                if (i > 0) const SizedBox(height: 10),
+                _typeCard(_attendanceTypes[i]),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: () => Navigator.of(context).pop(_selected),
+            style: FilledButton.styleFrom(
+              backgroundColor: AuraForm.navy,
+              foregroundColor: Colors.white,
+              minimumSize: const Size.fromHeight(48),
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(14)),
+              ),
+            ),
+            icon: const Icon(Icons.arrow_forward, size: 20),
+            label: const Text(
+              'Absen',
+              style: TextStyle(
+                fontSize: 15,
                 fontWeight: FontWeight.w700,
+                letterSpacing: 0,
               ),
             ),
-            const SizedBox(height: 8),
-            RadioGroup<String>(
-              groupValue: _selected,
-              onChanged: (value) {
-                if (value != null) setState(() => _selected = value);
-              },
-              child: Column(
-                children: [
-                  for (final type in _attendanceTypes)
-                    RadioListTile<String>(
-                      value: type.value,
-                      title: Text(type.label),
-                      subtitle: Text(type.hint),
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// A tappable card for [type]: its icon tile, label and hint, and its radio.
+  /// The chosen card is outlined in navy on a light blue fill.
+  Widget _typeCard(
+    ({String value, String label, String hint, IconData icon}) type,
+  ) {
+    final selected = type.value == _selected;
+    return Material(
+      color: selected ? _blueTint : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.all(Radius.circular(14)),
+        side: BorderSide(
+          color: selected ? AuraForm.navy : AuraForm.fieldBorder,
+          width: selected ? 1.5 : 1,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => setState(() => _selected = type.value),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+          child: Row(
+            children: [
+              SizedBox.square(
+                dimension: 40,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: selected ? AuraForm.navy : _blueTint,
+                    borderRadius: const BorderRadius.all(Radius.circular(12)),
+                  ),
+                  child: Icon(
+                    type.icon,
+                    size: 22,
+                    color: selected ? Colors.white : _blue,
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            FilledButton.icon(
-              onPressed: () => Navigator.of(context).pop(_selected),
-              icon: const Icon(Icons.arrow_forward),
-              label: const Text('Absen'),
-            ),
-          ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(type.label, style: _labelStyle),
+                    Text(type.hint, style: _hintStyle),
+                  ],
+                ),
+              ),
+              Radio<String>(value: type.value, fillColor: _radioFill),
+            ],
+          ),
         ),
       ),
     );
@@ -694,19 +833,26 @@ class _PendingSyncNoticeState extends ConsumerState<_PendingSyncNotice> {
       if (!mounted) return;
 
       final String message;
+      final AuraSnackTone tone;
       if (summary.synced > 0 && summary.stillPending == 0) {
         message = '${summary.synced} absensi berhasil dikirim.';
+        tone = AuraSnackTone.success;
       } else if (summary.rejected > 0 && summary.stillPending == 0) {
         message = 'Absensi ditolak server. Periksa detailnya.';
+        tone = AuraSnackTone.error;
       } else if (summary.stillPending > 0) {
         message = 'Gagal mengirim: ${_pendingReason()}';
+        tone = AuraSnackTone.error;
       } else {
         message = 'Tidak ada absensi untuk dikirim.';
+        tone = AuraSnackTone.info;
       }
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      messenger.showSnackBar(auraSnackBar(message, tone: tone));
     } catch (error) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text('Gagal mengirim: $error')));
+      messenger.showSnackBar(
+        auraSnackBar('Gagal mengirim: $error', tone: AuraSnackTone.error),
+      );
     } finally {
       if (mounted) setState(() => _flushing = false);
     }
@@ -733,40 +879,44 @@ class _PendingSyncNoticeState extends ConsumerState<_PendingSyncNotice> {
     final pending = ref.watch(pendingAttendanceCountProvider);
     if (pending == 0) return const SizedBox.shrink();
 
-    final theme = Theme.of(context);
+    const colors = AuraNotice.warning;
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.tertiaryContainer,
-          borderRadius: BorderRadius.circular(12),
-        ),
+        padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+        decoration: AuraNotice.card(colors),
         child: Row(
           children: [
-            Icon(
-              Icons.cloud_upload_outlined,
-              size: 20,
-              color: theme.colorScheme.onTertiaryContainer,
-            ),
-            const SizedBox(width: 10),
+            Icon(Icons.cloud_upload_outlined, size: 20, color: colors.ink),
+            const SizedBox(width: 12),
             Expanded(
-              child: Text(
-                '$pending absensi menunggu dikirim.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onTertiaryContainer,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Menunggu sinkronisasi',
+                    style: AuraNotice.title(colors),
+                  ),
+                  Text(
+                    'Absensi tersimpan di perangkat.',
+                    style: AuraNotice.body(colors),
+                  ),
+                ],
               ),
             ),
             TextButton(
               onPressed: _flushing ? null : _flush,
+              style: AuraNotice.action(colors),
               child: _flushing
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: colors.ink,
+                      ),
                     )
-                  : const Text('Kirim'),
+                  : const Text('Kirim', style: AuraNotice.actionLabel),
             ),
           ],
         ),
@@ -980,70 +1130,83 @@ class _LocationErrorNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final serviceDisabled = error.kind == LocationFailureKind.serviceDisabled;
     final deniedForever =
         error.kind == LocationFailureKind.permissionDeniedForever;
     final mocked = error.kind == LocationFailureKind.mocked;
+    // Amber when the user can fix a setting, red for a failure or a mocked
+    // location.
+    final colors = switch (error.kind) {
+      LocationFailureKind.serviceDisabled ||
+      LocationFailureKind.permissionDenied ||
+      LocationFailureKind.permissionDeniedForever => AuraNotice.warning,
+      _ => AuraNotice.error,
+    };
+    final action = AuraNotice.action(colors);
+    const label = AuraNotice.actionLabel;
 
     return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.errorContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 4),
+      decoration: AuraNotice.card(colors),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Icon(
-                mocked ? Icons.gps_off : Icons.location_off,
-                color: theme.colorScheme.onErrorContainer,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  error.message,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onErrorContainer,
-                  ),
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  mocked ? Icons.gps_off : Icons.location_off,
+                  size: 20,
+                  color: colors.ink,
                 ),
-              ),
-            ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(error.message, style: AuraNotice.body(colors)),
+                ),
+              ],
+            ),
           ),
           if (mocked)
             Padding(
-              padding: const EdgeInsets.only(top: 4, left: 34),
+              padding: const EdgeInsets.only(top: 6, left: 32, right: 6),
               child: Text(
                 'Check In dan Check Out dinonaktifkan selama lokasi '
                 'tidak dapat diverifikasi.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onErrorContainer,
+                style: AuraNotice.body(colors).copyWith(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w400,
                   fontStyle: FontStyle.italic,
                 ),
               ),
             ),
-          const SizedBox(height: 4),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               if (serviceDisabled) ...[
                 TextButton(
                   onPressed: onOpenLocationSettings,
-                  child: const Text('Buka Pengaturan'),
+                  style: action,
+                  child: const Text('Buka Pengaturan', style: label),
                 ),
                 TextButton(
                   onPressed: onRetry,
-                  child: const Text('Aktifkan GPS'),
+                  style: action,
+                  child: const Text('Aktifkan GPS', style: label),
                 ),
               ] else if (deniedForever)
                 TextButton(
                   onPressed: onOpenAppSettings,
-                  child: const Text('Buka Pengaturan'),
+                  style: action,
+                  child: const Text('Buka Pengaturan', style: label),
                 )
               else
-                TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
+                TextButton(
+                  onPressed: onRetry,
+                  style: action,
+                  child: const Text('Coba lagi', style: label),
+                ),
             ],
           ),
         ],

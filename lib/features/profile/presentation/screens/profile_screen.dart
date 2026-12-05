@@ -10,7 +10,9 @@ import '../../../../app/router/routes.dart';
 import '../../../../core/error/app_exception.dart';
 import '../../../../core/network/api_result.dart';
 import '../../../../core/providers/core_providers.dart';
+import '../../../../shared/widgets/aura_dialog.dart';
 import '../../../../shared/widgets/aura_form.dart';
+import '../../../../shared/widgets/aura_snack_bar.dart';
 import '../../../auth/data/models/user_model.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../../auth/presentation/providers/auth_state.dart';
@@ -286,7 +288,11 @@ class _ProfileHeader extends ConsumerWidget {
       );
     } on Object {
       if (context.mounted) {
-        _showMessage(context, 'Tidak dapat mengakses kamera atau galeri.');
+        _showMessage(
+          context,
+          'Tidak dapat mengakses kamera atau galeri.',
+          tone: AuraSnackTone.error,
+        );
       }
       return;
     }
@@ -298,9 +304,16 @@ class _ProfileHeader extends ConsumerWidget {
     if (!context.mounted) return;
 
     result.fold(
-      onSuccess: (_) =>
-          _showMessage(context, 'Foto profil berhasil diperbarui.'),
-      onFailure: (error) => _showMessage(context, _errorMessage(error)),
+      onSuccess: (_) => _showMessage(
+        context,
+        'Foto profil berhasil diperbarui.',
+        tone: AuraSnackTone.success,
+      ),
+      onFailure: (error) => _showMessage(
+        context,
+        _errorMessage(error),
+        tone: AuraSnackTone.error,
+      ),
     );
   }
 
@@ -309,8 +322,16 @@ class _ProfileHeader extends ConsumerWidget {
     if (!context.mounted) return;
 
     result.fold(
-      onSuccess: (_) => _showMessage(context, 'Foto profil dihapus.'),
-      onFailure: (error) => _showMessage(context, _errorMessage(error)),
+      onSuccess: (_) => _showMessage(
+        context,
+        'Foto profil dihapus.',
+        tone: AuraSnackTone.success,
+      ),
+      onFailure: (error) => _showMessage(
+        context,
+        _errorMessage(error),
+        tone: AuraSnackTone.error,
+      ),
     );
   }
 
@@ -324,10 +345,14 @@ class _ProfileHeader extends ConsumerWidget {
     return error.message;
   }
 
-  void _showMessage(BuildContext context, String message) {
+  void _showMessage(
+    BuildContext context,
+    String message, {
+    required AuraSnackTone tone,
+  }) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(auraSnackBar(message, tone: tone));
   }
 }
 
@@ -709,17 +734,21 @@ class _MenuSection extends ConsumerWidget {
   Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Keluar'),
-        content: const Text('Apakah Anda yakin ingin keluar dari akun?'),
+      builder: (context) => AuraAlertDialog(
+        tone: AuraDialogTone.confirmation,
+        icon: Icons.logout,
+        title: 'Keluar',
+        message: 'Apakah Anda yakin ingin keluar dari akun?',
         actions: [
-          TextButton(
+          AuraDialogAction(
+            label: 'Batal',
+            style: AuraDialogActionStyle.secondary,
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Batal'),
           ),
-          FilledButton(
+          AuraDialogAction(
+            label: 'Keluar',
+            style: AuraDialogActionStyle.destructive,
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Keluar'),
           ),
         ],
       ),
