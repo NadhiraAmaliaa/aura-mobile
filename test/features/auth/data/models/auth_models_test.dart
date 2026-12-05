@@ -91,6 +91,81 @@ void main() {
     });
   });
 
+  group('InternModel institution type', () {
+    // The intern block of `UserResource`, in its current key order.
+    Map<String, dynamic> internJson({
+      required String nim,
+      Object? institutionType,
+      bool withType = true,
+    }) => <String, dynamic>{
+      'id': 10,
+      'nim': nim,
+      'phone': null,
+      'status': 'active',
+      'university': 'Institusi',
+      if (withType) 'institution_type': institutionType,
+      'major': 'Program',
+      'program': 'Magang Reguler',
+      'division': 'Divisi',
+      'start_date': '2026-07-05',
+      'end_date': '2026-07-31',
+      'division_id': 11,
+    };
+
+    test('a university participant: NIM and Program Studi, NIM kept as '
+        'sent', () {
+      final intern = InternModel.fromJson(
+        internJson(
+          nim: '21/473857/PA/20504',
+          institutionType: InstitutionType.higherEducation,
+        ),
+      );
+
+      expect(intern.institutionType, 'perguruan_tinggi');
+      expect(intern.nim, '21/473857/PA/20504');
+      expect(intern.identifierLabel, 'NIM');
+      expect(intern.studyProgramLabel, 'Program Studi');
+    });
+
+    test('a school participant: NISN with its leading zeros, and Jurusan', () {
+      final intern = InternModel.fromJson(
+        internJson(nim: '0012345678', institutionType: InstitutionType.school),
+      );
+
+      expect(intern.institutionType, 'sekolah');
+      expect(intern.nim, '0012345678');
+      expect(intern.identifierLabel, 'NISN');
+      expect(intern.studyProgramLabel, 'Jurusan');
+    });
+
+    test('no institution record (null): both names', () {
+      final intern = InternModel.fromJson(internJson(nim: '20304446'));
+
+      expect(intern.institutionType, isNull);
+      expect(intern.identifierLabel, 'NIM/NISN');
+      expect(intern.studyProgramLabel, 'Program Studi/Jurusan');
+    });
+
+    test('an older response without the key: null, both names', () {
+      final intern = InternModel.fromJson(
+        internJson(nim: '20304446', withType: false),
+      );
+
+      expect(intern.institutionType, isNull);
+      expect(intern.identifierLabel, 'NIM/NISN');
+      expect(intern.studyProgramLabel, 'Program Studi/Jurusan');
+    });
+
+    test('a type this app does not know: both names', () {
+      final intern = InternModel.fromJson(
+        internJson(nim: '20304446', institutionType: 'lainnya'),
+      );
+
+      expect(intern.identifierLabel, 'NIM/NISN');
+      expect(intern.studyProgramLabel, 'Program Studi/Jurusan');
+    });
+  });
+
   group('UserEnvelope.fromJson', () {
     test('unwraps the /auth/me data wrapper', () {
       final envelope = UserEnvelope.fromJson(<String, dynamic>{
