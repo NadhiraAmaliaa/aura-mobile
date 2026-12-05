@@ -9,6 +9,7 @@ import '../../../../core/device/device_time_settings.dart';
 import '../../../../core/device/trusted_time_service.dart';
 import '../../../../core/location/location_result.dart';
 import '../../../../shared/theme/system_bars.dart';
+import '../../../../shared/widgets/aura_dialog.dart';
 import '../../data/local/attendance_queue_entry.dart';
 import '../../data/models/attendance_models.dart';
 import '../attendance_day.dart';
@@ -147,13 +148,15 @@ class _AttendancePresenceScreenState
     if (!mounted) return;
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
+      builder: (dialogContext) => AuraAlertDialog(
+        tone: AuraDialogTone.error,
+        icon: Icons.error_outline,
+        title: title,
+        message: message,
         actions: [
-          TextButton(
+          AuraDialogAction(
+            label: 'Mengerti',
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Mengerti'),
           ),
         ],
       ),

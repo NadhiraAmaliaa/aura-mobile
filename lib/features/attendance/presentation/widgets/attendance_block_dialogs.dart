@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../shared/widgets/aura_dialog.dart';
+
 /// The action the user chose in the automatic date & time hard-block dialog.
 enum AutoTimeBlockedChoice {
   /// OK — acknowledge and leave the attendance page (the clock is still manual).
@@ -22,24 +24,26 @@ Future<AutoTimeBlockedChoice> showAutoTimeBlockedDialog(BuildContext context) {
     barrierDismissible: false,
     builder: (dialogContext) => PopScope(
       canPop: false,
-      child: AlertDialog(
-        title: const Text('Tanggal & waktu tidak otomatis'),
-        content: const Text(
-          'Aktifkan Tanggal & Waktu Otomatis serta Zona Waktu Otomatis '
-          'untuk melakukan presensi.',
-        ),
+      child: AuraAlertDialog(
+        tone: AuraDialogTone.warning,
+        icon: Icons.update_disabled_outlined,
+        title: 'Tanggal & waktu tidak otomatis',
+        message:
+            'Aktifkan Tanggal & Waktu Otomatis serta Zona Waktu Otomatis '
+            'untuk melakukan presensi.',
         actions: [
-          TextButton(
+          AuraDialogAction(
+            label: 'OK',
+            style: AuraDialogActionStyle.secondary,
             onPressed: () => Navigator.of(
               dialogContext,
             ).pop(AutoTimeBlockedChoice.dismissed),
-            child: const Text('OK'),
           ),
-          TextButton(
+          AuraDialogAction(
+            label: 'Buka Pengaturan',
             onPressed: () => Navigator.of(
               dialogContext,
             ).pop(AutoTimeBlockedChoice.openSettings),
-            child: const Text('Buka Pengaturan'),
           ),
         ],
       ),
@@ -60,16 +64,17 @@ Future<void> showTrustedTimeBlockedDialog(BuildContext context) {
     barrierDismissible: false,
     builder: (dialogContext) => PopScope(
       canPop: false,
-      child: AlertDialog(
-        title: const Text('Waktu perangkat belum terverifikasi'),
-        content: const Text(
-          'Hubungkan ke internet terlebih dahulu untuk memverifikasi waktu '
-          'sebelum melakukan absensi.',
-        ),
+      child: AuraAlertDialog(
+        tone: AuraDialogTone.warning,
+        icon: Icons.wifi_off_outlined,
+        title: 'Waktu perangkat belum terverifikasi',
+        message:
+            'Hubungkan ke internet terlebih dahulu untuk memverifikasi waktu '
+            'sebelum melakukan absensi.',
         actions: [
-          TextButton(
+          AuraDialogAction(
+            label: 'OK',
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('OK'),
           ),
         ],
       ),
@@ -89,18 +94,19 @@ Future<void> showMockLocationBlockedDialog(BuildContext context) {
     barrierDismissible: false,
     builder: (dialogContext) => PopScope(
       canPop: false,
-      child: AlertDialog(
-        title: const Text('Lokasi tidak dapat diverifikasi'),
-        content: const Text(
-          'Lokasi palsu terdeteksi. Presensi tidak dapat dilakukan '
-          'karena lokasi Anda tidak dapat diverifikasi.\n\n'
-          'Jika Anda menggunakan aplikasi Fake GPS atau Mock Location, '
-          'nonaktifkan terlebih dahulu, lalu coba lagi.',
-        ),
+      child: AuraAlertDialog(
+        tone: AuraDialogTone.security,
+        icon: Icons.gpp_bad_outlined,
+        title: 'Lokasi tidak dapat diverifikasi',
+        message:
+            'Lokasi palsu terdeteksi. Presensi tidak dapat dilakukan '
+            'karena lokasi Anda tidak dapat diverifikasi.\n\n'
+            'Jika Anda menggunakan aplikasi Fake GPS atau Mock Location, '
+            'nonaktifkan terlebih dahulu, lalu coba lagi.',
         actions: [
-          TextButton(
+          AuraDialogAction(
+            label: 'Mengerti',
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Mengerti'),
           ),
         ],
       ),

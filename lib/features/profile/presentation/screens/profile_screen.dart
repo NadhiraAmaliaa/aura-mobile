@@ -10,6 +10,7 @@ import '../../../../app/router/routes.dart';
 import '../../../../core/error/app_exception.dart';
 import '../../../../core/network/api_result.dart';
 import '../../../../core/providers/core_providers.dart';
+import '../../../../shared/widgets/aura_dialog.dart';
 import '../../../../shared/widgets/aura_form.dart';
 import '../../../auth/data/models/user_model.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
@@ -709,17 +710,21 @@ class _MenuSection extends ConsumerWidget {
   Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Keluar'),
-        content: const Text('Apakah Anda yakin ingin keluar dari akun?'),
+      builder: (context) => AuraAlertDialog(
+        tone: AuraDialogTone.confirmation,
+        icon: Icons.logout,
+        title: 'Keluar',
+        message: 'Apakah Anda yakin ingin keluar dari akun?',
         actions: [
-          TextButton(
+          AuraDialogAction(
+            label: 'Batal',
+            style: AuraDialogActionStyle.secondary,
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Batal'),
           ),
-          FilledButton(
+          AuraDialogAction(
+            label: 'Keluar',
+            style: AuraDialogActionStyle.destructive,
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Keluar'),
           ),
         ],
       ),
