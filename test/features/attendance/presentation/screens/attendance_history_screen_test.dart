@@ -224,6 +224,76 @@ void main() {
     expect(checkIn.right, lessThan(checkOut.left));
   });
 
+  group('a working day without a record', () {
+    // Wed 16 has no record: the backend lists it between Thu 17 and Thu 10.
+    FakeHistoryRepository withMissingDay() => _repository(
+      september: [
+        ..._september.take(2),
+        missingDay('2026-09-16'),
+        ..._september.skip(2),
+      ],
+    );
+
+    testWidgets('shows In and Out as --:-- in the same row layout', (
+      tester,
+    ) async {
+      await _pump(tester, withMissingDay(), width: 600);
+
+      expect(find.text('5 data'), findsOneWidget);
+
+      // Newest first, the missing day in its place among the records.
+      final tops = [
+        for (final day in ['18', '17', '16', '10', '9'])
+          tester.getRect(find.text(day)).top,
+      ];
+      for (var i = 1; i < tops.length; i++) {
+        expect(tops[i], greaterThan(tops[i - 1]), reason: 'row $i');
+      }
+
+      // Day, weekday, then both times on the row's line, like a record.
+      final day = tester.getRect(find.text('16'));
+      Iterable<Rect> onRow(Finder finder) => [
+        for (var i = 0; i < finder.evaluate().length; i++)
+          tester.getRect(finder.at(i)),
+      ].where((rect) => (rect.center.dy - day.center.dy).abs() < 1.5);
+
+      final labels = [...onRow(find.text('In')), ...onRow(find.text('Out'))];
+      final times = onRow(find.text(attendanceMissingTime)).toList();
+      expect(labels, hasLength(2));
+      expect(times, hasLength(2));
+      expect(day.right, lessThan(labels.first.left));
+      expect(labels.first.right, lessThan(times.first.left));
+      expect(times.first.right, lessThan(labels.last.left));
+      expect(labels.last.right, lessThan(times.last.left));
+      // Thu 10's missing check-out is the only other placeholder.
+      expect(find.text(attendanceMissingTime), findsNWidgets(3));
+
+      // No status label on the row: the only "Tidak Absen" is the recap's.
+      expect(find.text('Tidak Absen'), findsOneWidget);
+
+      // The records keep their times and the sick day its label.
+      expect(find.text('07:52'), findsOneWidget);
+      expect(find.text('15:01'), findsOneWidget);
+      expect(find.text('08:20'), findsOneWidget);
+      expect(find.text('07:23'), findsOneWidget);
+      expect(find.text('Sakit'), findsNWidgets(2));
+    });
+
+    testWidgets('fits a narrow phone at 2x text', (tester) async {
+      await _pump(
+        tester,
+        withMissingDay(),
+        width: 320,
+        height: 3200,
+        textScale: 2.0,
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('16'), findsOneWidget);
+      expect(find.text(attendanceMissingTime), findsNWidgets(3));
+    });
+  });
+
   testWidgets('rows share one rounded surface, separated by dividers', (
     tester,
   ) async {

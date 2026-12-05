@@ -17,8 +17,10 @@ part 'attendance_history_notifier.g.dart';
 /// data exhaustively. Subsequent pages are appended via [loadMore], which keeps
 /// the current data visible and toggles [AttendanceHistoryState.isLoadingMore].
 ///
-/// The backend lists existing records on working days only; nothing is
-/// synthesised here for days without a record.
+/// The backend lists the month's records on working days plus its elapsed
+/// working days without a record (`not_recorded`, null id), already merged
+/// newest first and paginated together. Nothing is synthesised here: which
+/// days count is decided by the backend's working-day rules alone.
 @riverpod
 class AttendanceHistoryNotifier extends _$AttendanceHistoryNotifier {
   /// Bumped by every [refresh]. A load started under an older generation

@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AttendanceModel {
 
- int get id;@JsonKey(name: 'attendance_date') String? get attendanceDate;@JsonKey(name: 'check_in_time') String? get checkInTime;@JsonKey(name: 'check_out_time') String? get checkOutTime;@JsonKey(name: 'check_in_latitude') String? get checkInLatitude;@JsonKey(name: 'check_in_longitude') String? get checkInLongitude;@JsonKey(name: 'check_out_latitude') String? get checkOutLatitude;@JsonKey(name: 'check_out_longitude') String? get checkOutLongitude; String get status;@JsonKey(name: 'status_label') String get statusLabel;@JsonKey(name: 'work_mode') String? get workMode;@JsonKey(name: 'work_mode_label') String? get workModeLabel;
+ int? get id;@JsonKey(name: 'attendance_date') String? get attendanceDate;@JsonKey(name: 'check_in_time') String? get checkInTime;@JsonKey(name: 'check_out_time') String? get checkOutTime;@JsonKey(name: 'check_in_latitude') String? get checkInLatitude;@JsonKey(name: 'check_in_longitude') String? get checkInLongitude;@JsonKey(name: 'check_out_latitude') String? get checkOutLatitude;@JsonKey(name: 'check_out_longitude') String? get checkOutLongitude; String get status;@JsonKey(name: 'status_label') String get statusLabel;@JsonKey(name: 'work_mode') String? get workMode;@JsonKey(name: 'work_mode_label') String? get workModeLabel;
 /// Create a copy of AttendanceModel
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -48,7 +48,7 @@ abstract mixin class $AttendanceModelCopyWith<$Res>  {
   factory $AttendanceModelCopyWith(AttendanceModel value, $Res Function(AttendanceModel) _then) = _$AttendanceModelCopyWithImpl;
 @useResult
 $Res call({
- int id,@JsonKey(name: 'attendance_date') String? attendanceDate,@JsonKey(name: 'check_in_time') String? checkInTime,@JsonKey(name: 'check_out_time') String? checkOutTime,@JsonKey(name: 'check_in_latitude') String? checkInLatitude,@JsonKey(name: 'check_in_longitude') String? checkInLongitude,@JsonKey(name: 'check_out_latitude') String? checkOutLatitude,@JsonKey(name: 'check_out_longitude') String? checkOutLongitude, String status,@JsonKey(name: 'status_label') String statusLabel,@JsonKey(name: 'work_mode') String? workMode,@JsonKey(name: 'work_mode_label') String? workModeLabel
+ int? id,@JsonKey(name: 'attendance_date') String? attendanceDate,@JsonKey(name: 'check_in_time') String? checkInTime,@JsonKey(name: 'check_out_time') String? checkOutTime,@JsonKey(name: 'check_in_latitude') String? checkInLatitude,@JsonKey(name: 'check_in_longitude') String? checkInLongitude,@JsonKey(name: 'check_out_latitude') String? checkOutLatitude,@JsonKey(name: 'check_out_longitude') String? checkOutLongitude, String status,@JsonKey(name: 'status_label') String statusLabel,@JsonKey(name: 'work_mode') String? workMode,@JsonKey(name: 'work_mode_label') String? workModeLabel
 });
 
 
@@ -65,10 +65,10 @@ class _$AttendanceModelCopyWithImpl<$Res>
 
 /// Create a copy of AttendanceModel
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? attendanceDate = freezed,Object? checkInTime = freezed,Object? checkOutTime = freezed,Object? checkInLatitude = freezed,Object? checkInLongitude = freezed,Object? checkOutLatitude = freezed,Object? checkOutLongitude = freezed,Object? status = null,Object? statusLabel = null,Object? workMode = freezed,Object? workModeLabel = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = freezed,Object? attendanceDate = freezed,Object? checkInTime = freezed,Object? checkOutTime = freezed,Object? checkInLatitude = freezed,Object? checkInLongitude = freezed,Object? checkOutLatitude = freezed,Object? checkOutLongitude = freezed,Object? status = null,Object? statusLabel = null,Object? workMode = freezed,Object? workModeLabel = freezed,}) {
   return _then(_self.copyWith(
-id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as int,attendanceDate: freezed == attendanceDate ? _self.attendanceDate : attendanceDate // ignore: cast_nullable_to_non_nullable
+id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as int?,attendanceDate: freezed == attendanceDate ? _self.attendanceDate : attendanceDate // ignore: cast_nullable_to_non_nullable
 as String?,checkInTime: freezed == checkInTime ? _self.checkInTime : checkInTime // ignore: cast_nullable_to_non_nullable
 as String?,checkOutTime: freezed == checkOutTime ? _self.checkOutTime : checkOutTime // ignore: cast_nullable_to_non_nullable
 as String?,checkInLatitude: freezed == checkInLatitude ? _self.checkInLatitude : checkInLatitude // ignore: cast_nullable_to_non_nullable
@@ -164,7 +164,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id, @JsonKey(name: 'attendance_date')  String? attendanceDate, @JsonKey(name: 'check_in_time')  String? checkInTime, @JsonKey(name: 'check_out_time')  String? checkOutTime, @JsonKey(name: 'check_in_latitude')  String? checkInLatitude, @JsonKey(name: 'check_in_longitude')  String? checkInLongitude, @JsonKey(name: 'check_out_latitude')  String? checkOutLatitude, @JsonKey(name: 'check_out_longitude')  String? checkOutLongitude,  String status, @JsonKey(name: 'status_label')  String statusLabel, @JsonKey(name: 'work_mode')  String? workMode, @JsonKey(name: 'work_mode_label')  String? workModeLabel)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? id, @JsonKey(name: 'attendance_date')  String? attendanceDate, @JsonKey(name: 'check_in_time')  String? checkInTime, @JsonKey(name: 'check_out_time')  String? checkOutTime, @JsonKey(name: 'check_in_latitude')  String? checkInLatitude, @JsonKey(name: 'check_in_longitude')  String? checkInLongitude, @JsonKey(name: 'check_out_latitude')  String? checkOutLatitude, @JsonKey(name: 'check_out_longitude')  String? checkOutLongitude,  String status, @JsonKey(name: 'status_label')  String statusLabel, @JsonKey(name: 'work_mode')  String? workMode, @JsonKey(name: 'work_mode_label')  String? workModeLabel)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AttendanceModel() when $default != null:
 return $default(_that.id,_that.attendanceDate,_that.checkInTime,_that.checkOutTime,_that.checkInLatitude,_that.checkInLongitude,_that.checkOutLatitude,_that.checkOutLongitude,_that.status,_that.statusLabel,_that.workMode,_that.workModeLabel);case _:
@@ -185,7 +185,7 @@ return $default(_that.id,_that.attendanceDate,_that.checkInTime,_that.checkOutTi
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id, @JsonKey(name: 'attendance_date')  String? attendanceDate, @JsonKey(name: 'check_in_time')  String? checkInTime, @JsonKey(name: 'check_out_time')  String? checkOutTime, @JsonKey(name: 'check_in_latitude')  String? checkInLatitude, @JsonKey(name: 'check_in_longitude')  String? checkInLongitude, @JsonKey(name: 'check_out_latitude')  String? checkOutLatitude, @JsonKey(name: 'check_out_longitude')  String? checkOutLongitude,  String status, @JsonKey(name: 'status_label')  String statusLabel, @JsonKey(name: 'work_mode')  String? workMode, @JsonKey(name: 'work_mode_label')  String? workModeLabel)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? id, @JsonKey(name: 'attendance_date')  String? attendanceDate, @JsonKey(name: 'check_in_time')  String? checkInTime, @JsonKey(name: 'check_out_time')  String? checkOutTime, @JsonKey(name: 'check_in_latitude')  String? checkInLatitude, @JsonKey(name: 'check_in_longitude')  String? checkInLongitude, @JsonKey(name: 'check_out_latitude')  String? checkOutLatitude, @JsonKey(name: 'check_out_longitude')  String? checkOutLongitude,  String status, @JsonKey(name: 'status_label')  String statusLabel, @JsonKey(name: 'work_mode')  String? workMode, @JsonKey(name: 'work_mode_label')  String? workModeLabel)  $default,) {final _that = this;
 switch (_that) {
 case _AttendanceModel():
 return $default(_that.id,_that.attendanceDate,_that.checkInTime,_that.checkOutTime,_that.checkInLatitude,_that.checkInLongitude,_that.checkOutLatitude,_that.checkOutLongitude,_that.status,_that.statusLabel,_that.workMode,_that.workModeLabel);case _:
@@ -205,7 +205,7 @@ return $default(_that.id,_that.attendanceDate,_that.checkInTime,_that.checkOutTi
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id, @JsonKey(name: 'attendance_date')  String? attendanceDate, @JsonKey(name: 'check_in_time')  String? checkInTime, @JsonKey(name: 'check_out_time')  String? checkOutTime, @JsonKey(name: 'check_in_latitude')  String? checkInLatitude, @JsonKey(name: 'check_in_longitude')  String? checkInLongitude, @JsonKey(name: 'check_out_latitude')  String? checkOutLatitude, @JsonKey(name: 'check_out_longitude')  String? checkOutLongitude,  String status, @JsonKey(name: 'status_label')  String statusLabel, @JsonKey(name: 'work_mode')  String? workMode, @JsonKey(name: 'work_mode_label')  String? workModeLabel)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? id, @JsonKey(name: 'attendance_date')  String? attendanceDate, @JsonKey(name: 'check_in_time')  String? checkInTime, @JsonKey(name: 'check_out_time')  String? checkOutTime, @JsonKey(name: 'check_in_latitude')  String? checkInLatitude, @JsonKey(name: 'check_in_longitude')  String? checkInLongitude, @JsonKey(name: 'check_out_latitude')  String? checkOutLatitude, @JsonKey(name: 'check_out_longitude')  String? checkOutLongitude,  String status, @JsonKey(name: 'status_label')  String statusLabel, @JsonKey(name: 'work_mode')  String? workMode, @JsonKey(name: 'work_mode_label')  String? workModeLabel)?  $default,) {final _that = this;
 switch (_that) {
 case _AttendanceModel() when $default != null:
 return $default(_that.id,_that.attendanceDate,_that.checkInTime,_that.checkOutTime,_that.checkInLatitude,_that.checkInLongitude,_that.checkOutLatitude,_that.checkOutLongitude,_that.status,_that.statusLabel,_that.workMode,_that.workModeLabel);case _:
@@ -220,10 +220,10 @@ return $default(_that.id,_that.attendanceDate,_that.checkInTime,_that.checkOutTi
 @JsonSerializable()
 
 class _AttendanceModel implements AttendanceModel {
-  const _AttendanceModel({required this.id, @JsonKey(name: 'attendance_date') this.attendanceDate, @JsonKey(name: 'check_in_time') this.checkInTime, @JsonKey(name: 'check_out_time') this.checkOutTime, @JsonKey(name: 'check_in_latitude') this.checkInLatitude, @JsonKey(name: 'check_in_longitude') this.checkInLongitude, @JsonKey(name: 'check_out_latitude') this.checkOutLatitude, @JsonKey(name: 'check_out_longitude') this.checkOutLongitude, required this.status, @JsonKey(name: 'status_label') required this.statusLabel, @JsonKey(name: 'work_mode') this.workMode, @JsonKey(name: 'work_mode_label') this.workModeLabel});
+  const _AttendanceModel({this.id, @JsonKey(name: 'attendance_date') this.attendanceDate, @JsonKey(name: 'check_in_time') this.checkInTime, @JsonKey(name: 'check_out_time') this.checkOutTime, @JsonKey(name: 'check_in_latitude') this.checkInLatitude, @JsonKey(name: 'check_in_longitude') this.checkInLongitude, @JsonKey(name: 'check_out_latitude') this.checkOutLatitude, @JsonKey(name: 'check_out_longitude') this.checkOutLongitude, required this.status, @JsonKey(name: 'status_label') required this.statusLabel, @JsonKey(name: 'work_mode') this.workMode, @JsonKey(name: 'work_mode_label') this.workModeLabel});
   factory _AttendanceModel.fromJson(Map<String, dynamic> json) => _$AttendanceModelFromJson(json);
 
-@override final  int id;
+@override final  int? id;
 @override@JsonKey(name: 'attendance_date') final  String? attendanceDate;
 @override@JsonKey(name: 'check_in_time') final  String? checkInTime;
 @override@JsonKey(name: 'check_out_time') final  String? checkOutTime;
@@ -269,7 +269,7 @@ abstract mixin class _$AttendanceModelCopyWith<$Res> implements $AttendanceModel
   factory _$AttendanceModelCopyWith(_AttendanceModel value, $Res Function(_AttendanceModel) _then) = __$AttendanceModelCopyWithImpl;
 @override @useResult
 $Res call({
- int id,@JsonKey(name: 'attendance_date') String? attendanceDate,@JsonKey(name: 'check_in_time') String? checkInTime,@JsonKey(name: 'check_out_time') String? checkOutTime,@JsonKey(name: 'check_in_latitude') String? checkInLatitude,@JsonKey(name: 'check_in_longitude') String? checkInLongitude,@JsonKey(name: 'check_out_latitude') String? checkOutLatitude,@JsonKey(name: 'check_out_longitude') String? checkOutLongitude, String status,@JsonKey(name: 'status_label') String statusLabel,@JsonKey(name: 'work_mode') String? workMode,@JsonKey(name: 'work_mode_label') String? workModeLabel
+ int? id,@JsonKey(name: 'attendance_date') String? attendanceDate,@JsonKey(name: 'check_in_time') String? checkInTime,@JsonKey(name: 'check_out_time') String? checkOutTime,@JsonKey(name: 'check_in_latitude') String? checkInLatitude,@JsonKey(name: 'check_in_longitude') String? checkInLongitude,@JsonKey(name: 'check_out_latitude') String? checkOutLatitude,@JsonKey(name: 'check_out_longitude') String? checkOutLongitude, String status,@JsonKey(name: 'status_label') String statusLabel,@JsonKey(name: 'work_mode') String? workMode,@JsonKey(name: 'work_mode_label') String? workModeLabel
 });
 
 
@@ -286,10 +286,10 @@ class __$AttendanceModelCopyWithImpl<$Res>
 
 /// Create a copy of AttendanceModel
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? attendanceDate = freezed,Object? checkInTime = freezed,Object? checkOutTime = freezed,Object? checkInLatitude = freezed,Object? checkInLongitude = freezed,Object? checkOutLatitude = freezed,Object? checkOutLongitude = freezed,Object? status = null,Object? statusLabel = null,Object? workMode = freezed,Object? workModeLabel = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = freezed,Object? attendanceDate = freezed,Object? checkInTime = freezed,Object? checkOutTime = freezed,Object? checkInLatitude = freezed,Object? checkInLongitude = freezed,Object? checkOutLatitude = freezed,Object? checkOutLongitude = freezed,Object? status = null,Object? statusLabel = null,Object? workMode = freezed,Object? workModeLabel = freezed,}) {
   return _then(_AttendanceModel(
-id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as int,attendanceDate: freezed == attendanceDate ? _self.attendanceDate : attendanceDate // ignore: cast_nullable_to_non_nullable
+id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as int?,attendanceDate: freezed == attendanceDate ? _self.attendanceDate : attendanceDate // ignore: cast_nullable_to_non_nullable
 as String?,checkInTime: freezed == checkInTime ? _self.checkInTime : checkInTime // ignore: cast_nullable_to_non_nullable
 as String?,checkOutTime: freezed == checkOutTime ? _self.checkOutTime : checkOutTime // ignore: cast_nullable_to_non_nullable
 as String?,checkInLatitude: freezed == checkInLatitude ? _self.checkInLatitude : checkInLatitude // ignore: cast_nullable_to_non_nullable

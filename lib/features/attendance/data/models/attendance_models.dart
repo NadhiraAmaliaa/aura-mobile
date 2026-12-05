@@ -8,10 +8,15 @@ part 'attendance_models.g.dart';
 /// Times are `HH:mm` strings; coordinates are nullable strings because the API
 /// emits them from a `decimal:7` cast. They are parsed to numbers only where a
 /// map needs them (a later slice).
+///
+/// [id] is null for a history item the backend lists for an elapsed working
+/// day without a record (`include_missing=1`): `status` is `not_recorded`
+/// ("Tidak Absen") and every time, coordinate and work mode is null. Such an
+/// item exists only in the response; stored records always have an id.
 @freezed
 abstract class AttendanceModel with _$AttendanceModel {
   const factory AttendanceModel({
-    required int id,
+    int? id,
     @JsonKey(name: 'attendance_date') String? attendanceDate,
     @JsonKey(name: 'check_in_time') String? checkInTime,
     @JsonKey(name: 'check_out_time') String? checkOutTime,

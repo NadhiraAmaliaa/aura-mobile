@@ -16,6 +16,11 @@ abstract interface class AttendanceRepository {
 
   /// Loads one page of attendance history, newest first. [page] is 1-based;
   /// [month] is an optional `YYYY-MM` filter (null lists every month).
+  ///
+  /// With a [month], the page also holds the month's elapsed working days
+  /// without a record, as the backend determines them: `not_recorded` items
+  /// with a null id and no times. A backend that predates them lists records
+  /// only.
   Future<ApiResult<AttendanceHistoryModel>> history({
     int? page,
     int? perPage,

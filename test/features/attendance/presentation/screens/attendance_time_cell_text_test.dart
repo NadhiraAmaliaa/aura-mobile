@@ -80,6 +80,22 @@ void main() {
       expect(text.checkOut, attendanceMissingTime);
     });
 
+    test('shows both placeholders for a working day without a record', () {
+      const missing = AttendanceModel(
+        attendanceDate: '2026-09-16',
+        status: 'not_recorded',
+        statusLabel: 'Tidak Absen',
+      );
+
+      final text = attendanceHistoryRowText(missing);
+
+      expect(text.day, '16');
+      expect(text.weekday, 'Rabu');
+      expect(text.checkIn, attendanceMissingTime);
+      expect(text.checkOut, attendanceMissingTime);
+      expect(text.statusLabel, isNull);
+    });
+
     test('keeps recorded times even when the status is a leave status', () {
       final text = attendanceHistoryRowText(
         _record(checkIn: '08:10', status: 'permission', statusLabel: 'Izin'),
