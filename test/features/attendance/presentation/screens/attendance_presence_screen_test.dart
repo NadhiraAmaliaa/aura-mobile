@@ -452,6 +452,80 @@ void main() {
     }, variant: fuchsia);
 
     testWidgets(
+      'Check In asks for the type in a centred dialog, WFO first',
+      (tester) async {
+        await _pumpScreen(tester);
+
+        await tester.tap(find.text('Check In'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(find.byType(BottomSheet), findsNothing);
+        final dialog = find.byType(AlertDialog);
+        expect(dialog, findsOneWidget);
+        expect(find.text('JENIS ABSENSI'), findsOneWidget);
+        for (final label in ['WFO', 'WFH', 'Dinas']) {
+          expect(
+            find.descendant(of: dialog, matching: find.text(label)),
+            findsOneWidget,
+          );
+        }
+        final surface = tester.getRect(
+          find.descendant(of: dialog, matching: find.byType(Material)).first,
+        );
+        expect(surface.center.dx, closeTo(393 / 2, 1));
+        expect(surface.center.dy, closeTo(2000 / 2, 1));
+        expect(
+          tester
+              .widget<RadioGroup<String>>(find.byType(RadioGroup<String>))
+              .groupValue,
+          'wfo',
+        );
+
+        // Tapping a card chooses it.
+        await tester.tap(find.text('Dinas'));
+        await tester.pump();
+        expect(
+          tester
+              .widget<RadioGroup<String>>(find.byType(RadioGroup<String>))
+              .groupValue,
+          'dinas',
+        );
+      },
+      variant: fuchsia,
+    );
+
+    testWidgets('closing the type dialog without Absen starts nothing', (
+      tester,
+    ) async {
+      await _pumpScreen(tester);
+
+      Future<void> open() async {
+        await tester.tap(find.text('Check In'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.text('JENIS ABSENSI'), findsOneWidget);
+      }
+
+      // Outside the dialog, then the system Back.
+      await open();
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(AlertDialog), findsNothing);
+      await open();
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(AlertDialog), findsNothing);
+
+      // No capture started: both buttons are as before, with no spinner.
+      expect(find.text('Check In'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(action(tester, 0).onPressed, isNotNull);
+    }, variant: fuchsia);
+
+    testWidgets(
       'a started Check In shows a white spinner and disables both',
       (tester) async {
         await _pumpScreen(tester);
