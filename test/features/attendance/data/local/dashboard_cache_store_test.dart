@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:aura_mobile/core/database/app_database.dart';
 import 'package:aura_mobile/features/attendance/data/local/dashboard_cache_store.dart';
 import 'package:aura_mobile/features/attendance/data/models/attendance_models.dart';
@@ -58,6 +60,59 @@ void main() {
     expect(cached.summary.hadir, 5);
     expect(cached.summary.terlambat, 1);
   });
+
+  test(
+    'reads a snapshot cached before the record id became optional',
+    () async {
+      // As the previous app version wrote it: today's record with its id.
+      await db.insert(dashboardCacheTable, {
+        'user_id': userId,
+        'payload': jsonEncode(<String, dynamic>{
+          'today': <String, dynamic>{
+            'date': '2026-07-12',
+            'is_working_day': true,
+            'work_hours': <String, dynamic>{'start': '08:00', 'end': '17:00'},
+            'attendance': <String, dynamic>{
+              'id': 42,
+              'attendance_date': '2026-07-12',
+              'check_in_time': '08:03',
+              'check_out_time': null,
+              'check_in_latitude': null,
+              'check_in_longitude': null,
+              'check_out_latitude': null,
+              'check_out_longitude': null,
+              'status': 'hadir',
+              'status_label': 'Hadir',
+              'work_mode': 'wfo',
+              'work_mode_label': 'WFO',
+            },
+            'leave': null,
+          },
+          'summary': <String, dynamic>{
+            'month': '2026-07',
+            'hadir': 5,
+            'terlambat': 1,
+            'izin': 0,
+            'sakit': 0,
+            'dinas': 0,
+            'tidak_absen': 0,
+          },
+        }),
+        'cached_at': '2026-07-12T08:04:00.000',
+      });
+
+      final cached = await store.read(userId);
+
+      expect(cached, isNotNull);
+      expect(cached!.today.attendance?.id, 42);
+      expect(cached.today.attendance?.checkInTime, '08:03');
+      expect(cached.summary.hadir, 5);
+
+      // Saving it again keeps the id.
+      await store.save(userId, cached);
+      expect((await store.read(userId))!.today.attendance?.id, 42);
+    },
+  );
 
   test('keeps only the latest snapshot per user (single row)', () async {
     await store.save(userId, _dashboard);

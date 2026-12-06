@@ -103,6 +103,58 @@ void main() {
       expect(repository.historyCalls, hasLength(2));
     });
 
+    test('pages days without a record together with the records', () async {
+      // As the backend merges them: newest first, five days over two pages.
+      final repository = FakeHistoryRepository(
+        recordsByMonth: {
+          '2026-09': [
+            historyRecord('2026-09-18'),
+            missingDay('2026-09-17'),
+            historyRecord('2026-09-16'),
+            missingDay('2026-09-15'),
+            historyRecord('2026-09-14'),
+          ],
+        },
+        perPage: 3,
+      );
+      final container = _container(repository);
+      _keepAlive(container, attendanceHistoryProvider('2026-09'));
+
+      final first = await container.read(
+        attendanceHistoryProvider('2026-09').future,
+      );
+      expect(first.items, hasLength(3));
+      expect(first.pagination?.total, 5);
+      expect(first.hasMore, isTrue);
+
+      await container
+          .read(attendanceHistoryProvider('2026-09').notifier)
+          .loadMore();
+
+      final state = container
+          .read(attendanceHistoryProvider('2026-09'))
+          .requireValue;
+      expect(repository.historyCalls, [
+        (month: '2026-09', page: 1),
+        (month: '2026-09', page: 2),
+      ]);
+      expect(_dates(container, '2026-09'), [
+        '2026-09-18',
+        '2026-09-17',
+        '2026-09-16',
+        '2026-09-15',
+        '2026-09-14',
+      ]);
+      expect(state.items.map((item) => item.id), [
+        20260918,
+        null,
+        20260916,
+        null,
+        20260914,
+      ]);
+      expect(state.hasMore, isFalse);
+    });
+
     test(
       'a late page of the previous month never reaches the new month',
       () async {

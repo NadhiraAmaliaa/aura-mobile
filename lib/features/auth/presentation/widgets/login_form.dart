@@ -84,7 +84,7 @@ class _LoginFormState extends ConsumerState<LoginForm> {
       if (next case AsyncError(:final error)) {
         final message = error is AppException
             ? error.message
-            : 'An unexpected error occurred.';
+            : 'Terjadi kesalahan yang tidak terduga.';
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(auraSnackBar(message, tone: AuraSnackTone.error));
@@ -105,17 +105,20 @@ class _LoginFormState extends ConsumerState<LoginForm> {
           ),
           const SizedBox(height: _fieldGap),
           Semantics(
-            label: 'Username (NIM)',
+            label: 'Username (NIM/NISN)',
             child: TextFormField(
               controller: _nimController,
               enabled: !isSubmitting,
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
-                hint: _Placeholder('Username (NIM)', enabled: !isSubmitting),
+                hint: _Placeholder(
+                  'Username (NIM/NISN)',
+                  enabled: !isSubmitting,
+                ),
                 prefixIcon: const _FieldIcon(Icons.badge_outlined),
               ),
               validator: (value) => (value == null || value.trim().isEmpty)
-                  ? 'Please enter your NIM.'
+                  ? 'Masukkan NIM/NISN Anda.'
                   : null,
             ),
           ),
@@ -142,7 +145,7 @@ class _LoginFormState extends ConsumerState<LoginForm> {
                 ),
               ),
               validator: (value) => (value == null || value.isEmpty)
-                  ? 'Please enter your password.'
+                  ? 'Masukkan password Anda.'
                   : null,
             ),
           ),
@@ -271,7 +274,7 @@ class _LoginButton extends StatelessWidget {
                   // shortens the label rather than overflowing the pill.
                   Flexible(
                     child: Text(
-                      'Log in',
+                      'Login',
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 18,
@@ -312,14 +315,15 @@ class _UniversityField extends StatelessWidget {
   final ValueChanged<int?> onChanged;
   final VoidCallback onRetry;
 
-  static const _noneOpen = 'No universities are available for login right now.';
+  static const _noneOpen =
+      'Belum ada institusi pendidikan yang tersedia untuk login.';
 
   @override
   Widget build(BuildContext context) {
     return FormField<int>(
       initialValue: value,
       validator: (selected) =>
-          selected == null ? 'Please select your university.' : null,
+          selected == null ? 'Pilih institusi pendidikan Anda.' : null,
       builder: (field) => universitiesAsync.when(
         loading: () => _UniversityStatus(
           errorText: field.errorText,
@@ -330,13 +334,13 @@ class _UniversityField extends StatelessWidget {
               dimension: 16,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                semanticsLabel: 'Loading universities',
+                semanticsLabel: 'Memuat institusi pendidikan',
               ),
             ),
           ),
         ),
         error: (_, _) => _UniversityStatus(
-          errorText: 'Could not load universities.',
+          errorText: 'Gagal memuat institusi pendidikan.',
           trailing: _RetryButton(onRetry),
         ),
         data: (universities) => universities.isEmpty
@@ -375,11 +379,11 @@ class _UniversityStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'University',
+    label: 'Institusi Pendidikan',
     child: InputDecorator(
       isEmpty: true,
       decoration: InputDecoration(
-        hint: const _Placeholder('University', enabled: true),
+        hint: const _Placeholder('Institusi Pendidikan', enabled: true),
         prefixIcon: const _FieldIcon(Icons.school_outlined),
         suffixIcon: trailing,
         helperText: message,
@@ -399,7 +403,7 @@ class _RetryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsetsDirectional.only(end: 6),
-    child: TextButton(onPressed: onRetry, child: const Text('Retry')),
+    child: TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
   );
 }
 
@@ -446,7 +450,7 @@ class _UniversityPickerFieldState extends State<_UniversityPickerField> {
         button: true,
         enabled: widget.enabled,
         expanded: open,
-        label: 'University',
+        label: 'Institusi Pendidikan',
         value: name,
         child: InkWell(
           onTap: toggle,
@@ -463,7 +467,10 @@ class _UniversityPickerFieldState extends State<_UniversityPickerField> {
             isFocused: open || _focused,
             decoration: InputDecoration(
               enabled: widget.enabled,
-              hint: _Placeholder('University', enabled: widget.enabled),
+              hint: _Placeholder(
+                'Institusi Pendidikan',
+                enabled: widget.enabled,
+              ),
               prefixIcon: const _FieldIcon(Icons.school_outlined),
               // Points up while the list is open below.
               suffixIcon: AnimatedRotation(

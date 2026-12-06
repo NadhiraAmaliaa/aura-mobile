@@ -52,12 +52,14 @@ class _AttendanceApi implements AttendanceApi {
     int? page,
     int? perPage,
     String? month,
+    int? includeMissing,
   ) async {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{
       r'page': page,
       r'per_page': perPage,
       r'month': month,
+      r'include_missing': includeMissing,
     };
     queryParameters.removeWhere((k, v) => v == null);
     final _headers = <String, dynamic>{};

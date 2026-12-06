@@ -46,6 +46,8 @@ const attendanceMissingTime = '--:--';
 /// clock at all and its status is a leave/absence ([attendanceStatusOnlyStatuses])
 /// only [statusLabel] is shown (the backend's own label). Otherwise both times
 /// are shown, a missing one as [attendanceMissingTime]; nothing is inferred.
+/// A working day without a record (`not_recorded`) therefore shows both
+/// placeholders, like any other row without times.
 typedef AttendanceHistoryRowText = ({
   String day,
   String weekday,
@@ -104,8 +106,8 @@ double _textWidth(BuildContext context, String text, TextStyle style) {
 /// The recap comes from the dashboard endpoint and the list from the history
 /// endpoint, both for the same `month`. Each month is a separate provider
 /// instance, so switching months never mixes or overwrites another month's
-/// data. The list only contains records the backend returns (existing records
-/// on working days); days without a record are not invented.
+/// data. The list only contains what the backend returns: records on working
+/// days and the elapsed working days without a record; no day is invented.
 class AttendanceHistoryScreen extends ConsumerStatefulWidget {
   const AttendanceHistoryScreen({super.key});
 

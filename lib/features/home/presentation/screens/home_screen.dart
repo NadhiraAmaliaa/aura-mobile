@@ -7,6 +7,7 @@ import '../../../../app/router/routes.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../../shared/theme/system_bars.dart';
 import '../../../attendance/presentation/providers/attendance_dashboard_notifier.dart';
+import '../../../auth/data/models/user_model.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../../auth/presentation/providers/auth_state.dart';
 import '../widgets/home_artwork.dart';
@@ -65,6 +66,7 @@ class HomeScreen extends ConsumerWidget {
                 name: user.name,
                 avatarUrl: avatarUrl,
                 nim: intern?.nim,
+                identifierLabel: intern?.identifierLabel,
                 division: intern?.division,
                 program: intern?.program ?? intern?.university,
               ),

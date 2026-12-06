@@ -35,7 +35,14 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     String? month,
   }) async {
     try {
-      final response = await _api.history(page, perPage, month);
+      // A monthly list also asks for the month's elapsed working days without
+      // a record; the backend decides which days those are.
+      final response = await _api.history(
+        page,
+        perPage,
+        month,
+        month == null ? null : 1,
+      );
       return Success(response.data);
     } on DioException catch (e) {
       return Failure(mapDioException(e));

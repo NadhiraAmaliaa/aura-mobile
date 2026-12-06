@@ -372,7 +372,7 @@ class _Panel extends StatelessWidget {
     scopesRoute: true,
     namesRoute: true,
     explicitChildNodes: true,
-    label: 'Select university',
+    label: 'Pilih institusi pendidikan',
     child: DecoratedBox(
       decoration: const ShapeDecoration(
         color: Colors.white,
@@ -608,7 +608,7 @@ class _SearchField extends StatelessWidget {
     // Named for screen readers around the field, so the name stays once
     // something is typed (the hint itself goes silent then).
     return Semantics(
-      label: 'Search universities',
+      label: 'Cari institusi pendidikan',
       child: TextField(
         controller: controller,
         focusNode: focusNode,
@@ -617,7 +617,7 @@ class _SearchField extends StatelessWidget {
         decoration: InputDecoration(
           hint: const ExcludeSemantics(
             child: Text(
-              'Search universities',
+              'Cari institusi pendidikan',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: _searchHint, fontSize: 16),
@@ -627,7 +627,7 @@ class _SearchField extends StatelessWidget {
           suffixIcon: controller.text.isEmpty
               ? null
               : IconButton(
-                  tooltip: 'Clear search',
+                  tooltip: 'Hapus pencarian',
                   onPressed: controller.clear,
                   color: LoginStyle.label,
                   iconSize: 20,
@@ -722,7 +722,7 @@ class _NoMatches extends StatelessWidget {
       Semantics(
         liveRegion: true,
         child: const Text(
-          'No universities found',
+          'Institusi pendidikan tidak ditemukan',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: LoginStyle.ink,
@@ -733,8 +733,8 @@ class _NoMatches extends StatelessWidget {
       ),
       const SizedBox(height: 4),
       Text(
-        'Nothing matches “$query”. Check the spelling or try another part '
-        'of the name.',
+        'Tidak ada yang cocok dengan “$query”. Periksa ejaan atau coba '
+        'bagian lain dari nama.',
         textAlign: TextAlign.center,
         style: const TextStyle(
           color: LoginStyle.label,

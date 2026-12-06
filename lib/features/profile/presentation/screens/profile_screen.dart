@@ -130,7 +130,11 @@ class _ProfileHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final nim = user.intern?.nim;
+    // The identifier named after the institution: "… (NIM)", "… (NISN)".
+    final intern = user.intern;
+    final identifier = intern == null
+        ? null
+        : '${intern.nim} (${intern.identifierLabel})';
     final isBusy = ref.watch(avatarProvider).isLoading;
     final avatarUrl = ref.watch(appEnvProvider).resolveAssetUrl(user.avatarUrl);
 
@@ -156,13 +160,14 @@ class _ProfileHeader extends ConsumerWidget {
                 padding: sizes.padding,
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final identity = _identity(nim, sizes);
+                    final identity = _identity(identifier, sizes);
                     // Beside the photo, as in the reference, while the NIM
                     // pill and every word of the name fit there; under it
                     // otherwise (large text).
                     final besideWidth =
                         constraints.maxWidth - sizes.avatar - sizes.avatarGap;
-                    if (besideWidth >= _identityWidth(context, nim, sizes)) {
+                    if (besideWidth >=
+                        _identityWidth(context, identifier, sizes)) {
                       return Row(
                         children: [
                           avatar,
@@ -185,13 +190,13 @@ class _ProfileHeader extends ConsumerWidget {
     );
   }
 
-  Widget _identity(String? nim, _HeaderSizes sizes) {
+  Widget _identity(String? identifier, _HeaderSizes sizes) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(user.name, style: sizes.name),
-        if (nim != null) ...[
+        if (identifier != null) ...[
           SizedBox(height: sizes.nameGap),
           DecoratedBox(
             // A pill on one line; a rounded box if large text wraps it.
@@ -201,7 +206,7 @@ class _ProfileHeader extends ConsumerWidget {
             ),
             child: Padding(
               padding: sizes.pillPadding,
-              child: Text('$nim (NIM)', style: sizes.pill),
+              child: Text(identifier, style: sizes.pill),
             ),
           ),
         ],
@@ -211,14 +216,18 @@ class _ProfileHeader extends ConsumerWidget {
 
   /// The narrowest width that keeps the NIM pill on one line and no word of
   /// the name broken.
-  double _identityWidth(BuildContext context, String? nim, _HeaderSizes sizes) {
+  double _identityWidth(
+    BuildContext context,
+    String? identifier,
+    _HeaderSizes sizes,
+  ) {
     final widestWord = user.name
         .split(RegExp(r'\s+'))
         .map((word) => AuraForm.textSize(context, word, sizes.name).width)
         .fold(0.0, math.max);
-    final pill = nim == null
+    final pill = identifier == null
         ? 0.0
-        : AuraForm.textSize(context, '$nim (NIM)', sizes.pill).width +
+        : AuraForm.textSize(context, identifier, sizes.pill).width +
               sizes.pillPadding.horizontal;
     return math.max(widestWord, pill);
   }

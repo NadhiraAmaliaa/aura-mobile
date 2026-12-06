@@ -25,6 +25,14 @@ AttendanceModel historyRecord(
   workModeLabel: 'WFO',
 );
 
+/// A working day without a record dated [date], as the backend lists it with
+/// `include_missing=1`: no id, no times, status `not_recorded`.
+AttendanceModel missingDay(String date) => AttendanceModel(
+  attendanceDate: date,
+  status: 'not_recorded',
+  statusLabel: 'Tidak Absen',
+);
+
 /// [count] records in [month] on days [count]..1, newest first.
 List<AttendanceModel> monthRecords(String month, int count) => [
   for (var day = count; day >= 1; day--)

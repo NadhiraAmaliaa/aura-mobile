@@ -33,6 +33,7 @@ const _user = UserModel(
     id: 2,
     nim: '8005312',
     status: 'active',
+    institutionType: InstitutionType.higherEducation,
     division: 'Bagian Operasional',
     program: 'Program Magang',
   ),
@@ -357,6 +358,24 @@ void main() {
     expect(find.text('--:--'), findsOneWidget);
   });
 
+  for (final (type, nim, shown) in [
+    (InstitutionType.school, '0012345678', 'NISN: 0012345678'),
+    (null, '8005312', 'NIM/NISN: 8005312'),
+  ]) {
+    testWidgets('names the identifier "$shown" for institution type $type', (
+      tester,
+    ) async {
+      await _pumpHome(
+        tester,
+        user: _user.copyWith(
+          intern: _user.intern!.copyWith(institutionType: type, nim: nim),
+        ),
+      );
+      expect(find.text(shown), findsOneWidget);
+      expect(find.text('NIM: $nim'), findsNothing);
+    });
+  }
+
   testWidgets('missing identity and attendance never become invented values', (
     tester,
   ) async {
@@ -367,7 +386,8 @@ void main() {
         today: _dashboard.today.copyWith(attendance: null),
       ),
     );
-    expect(find.textContaining('NIM:'), findsNothing);
+    expect(find.textContaining('NIM'), findsNothing);
+    expect(find.textContaining('NISN'), findsNothing);
     expect(find.text('--:--'), findsNWidgets(2));
     expect(find.text('null'), findsNothing);
     expect(find.text('Hadir'), findsNothing);
@@ -1110,7 +1130,8 @@ void main() {
           final card = find.byType(HomeOverviewCard);
           final texts = [
             longUser.name,
-            'NIM: ${longUser.intern!.nim}',
+            // No institution type: the longest name, "NIM/NISN".
+            'NIM/NISN: ${longUser.intern!.nim}',
             longUser.intern!.division!,
             longUser.intern!.program!,
           ];

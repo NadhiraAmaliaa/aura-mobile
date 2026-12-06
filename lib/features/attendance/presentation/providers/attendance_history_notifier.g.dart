@@ -18,8 +18,10 @@ part of 'attendance_history_notifier.dart';
 /// data exhaustively. Subsequent pages are appended via [loadMore], which keeps
 /// the current data visible and toggles [AttendanceHistoryState.isLoadingMore].
 ///
-/// The backend lists existing records on working days only; nothing is
-/// synthesised here for days without a record.
+/// The backend lists the month's records on working days plus its elapsed
+/// working days without a record (`not_recorded`, null id), already merged
+/// newest first and paginated together. Nothing is synthesised here: which
+/// days count is decided by the backend's working-day rules alone.
 
 @ProviderFor(AttendanceHistoryNotifier)
 final attendanceHistoryProvider = AttendanceHistoryNotifierFamily._();
@@ -34,8 +36,10 @@ final attendanceHistoryProvider = AttendanceHistoryNotifierFamily._();
 /// data exhaustively. Subsequent pages are appended via [loadMore], which keeps
 /// the current data visible and toggles [AttendanceHistoryState.isLoadingMore].
 ///
-/// The backend lists existing records on working days only; nothing is
-/// synthesised here for days without a record.
+/// The backend lists the month's records on working days plus its elapsed
+/// working days without a record (`not_recorded`, null id), already merged
+/// newest first and paginated together. Nothing is synthesised here: which
+/// days count is decided by the backend's working-day rules alone.
 final class AttendanceHistoryNotifierProvider
     extends
         $AsyncNotifierProvider<
@@ -52,8 +56,10 @@ final class AttendanceHistoryNotifierProvider
   /// data exhaustively. Subsequent pages are appended via [loadMore], which keeps
   /// the current data visible and toggles [AttendanceHistoryState.isLoadingMore].
   ///
-  /// The backend lists existing records on working days only; nothing is
-  /// synthesised here for days without a record.
+  /// The backend lists the month's records on working days plus its elapsed
+  /// working days without a record (`not_recorded`, null id), already merged
+  /// newest first and paginated together. Nothing is synthesised here: which
+  /// days count is decided by the backend's working-day rules alone.
   AttendanceHistoryNotifierProvider._({
     required AttendanceHistoryNotifierFamily super.from,
     required String super.argument,
@@ -92,7 +98,7 @@ final class AttendanceHistoryNotifierProvider
 }
 
 String _$attendanceHistoryNotifierHash() =>
-    r'13a3a432d85f938d78c25f187b664f7ac0e2ca07';
+    r'f728c128c885d4d5da880f387dca44311cd22cda';
 
 /// Loads and paginates the intern's attendance history for one `yyyy-MM`
 /// [month].
@@ -104,8 +110,10 @@ String _$attendanceHistoryNotifierHash() =>
 /// data exhaustively. Subsequent pages are appended via [loadMore], which keeps
 /// the current data visible and toggles [AttendanceHistoryState.isLoadingMore].
 ///
-/// The backend lists existing records on working days only; nothing is
-/// synthesised here for days without a record.
+/// The backend lists the month's records on working days plus its elapsed
+/// working days without a record (`not_recorded`, null id), already merged
+/// newest first and paginated together. Nothing is synthesised here: which
+/// days count is decided by the backend's working-day rules alone.
 
 final class AttendanceHistoryNotifierFamily extends $Family
     with
@@ -135,8 +143,10 @@ final class AttendanceHistoryNotifierFamily extends $Family
   /// data exhaustively. Subsequent pages are appended via [loadMore], which keeps
   /// the current data visible and toggles [AttendanceHistoryState.isLoadingMore].
   ///
-  /// The backend lists existing records on working days only; nothing is
-  /// synthesised here for days without a record.
+  /// The backend lists the month's records on working days plus its elapsed
+  /// working days without a record (`not_recorded`, null id), already merged
+  /// newest first and paginated together. Nothing is synthesised here: which
+  /// days count is decided by the backend's working-day rules alone.
 
   AttendanceHistoryNotifierProvider call(String month) =>
       AttendanceHistoryNotifierProvider._(argument: month, from: this);
@@ -155,8 +165,10 @@ final class AttendanceHistoryNotifierFamily extends $Family
 /// data exhaustively. Subsequent pages are appended via [loadMore], which keeps
 /// the current data visible and toggles [AttendanceHistoryState.isLoadingMore].
 ///
-/// The backend lists existing records on working days only; nothing is
-/// synthesised here for days without a record.
+/// The backend lists the month's records on working days plus its elapsed
+/// working days without a record (`not_recorded`, null id), already merged
+/// newest first and paginated together. Nothing is synthesised here: which
+/// days count is decided by the backend's working-day rules alone.
 
 abstract class _$AttendanceHistoryNotifier
     extends $AsyncNotifier<AttendanceHistoryState> {

@@ -219,11 +219,11 @@ Finder get _university => find
     .first;
 
 /// The university picker's card, while it is open: the part of the screen
-/// named "Select university" for screen readers.
+/// named "Pilih institusi pendidikan" for screen readers.
 Finder get _picker => find.byWidgetPredicate(
   (widget) =>
       widget is Semantics &&
-      widget.properties.label == 'Select university' &&
+      widget.properties.label == 'Pilih institusi pendidikan' &&
       (widget.properties.scopesRoute ?? false),
 );
 
@@ -256,7 +256,7 @@ Future<void> _pickUniversity(WidgetTester tester, String name) async {
 
 Future<void> _enterCredentials(WidgetTester tester) async {
   await tester.enterText(
-    find.widgetWithText(TextFormField, 'Username (NIM)'),
+    find.widgetWithText(TextFormField, 'Username (NIM/NISN)'),
     ' 1301223344 ',
   );
   await tester.enterText(
@@ -306,7 +306,11 @@ void main() {
     expect(find.textContaining('AURA'), findsNothing);
     expect(find.textContaining('A U R A'), findsNothing);
 
-    for (final label in ['University', 'Username (NIM)', 'Password']) {
+    for (final label in [
+      'Institusi Pendidikan',
+      'Username (NIM/NISN)',
+      'Password',
+    ]) {
       expect(
         find.descendant(
           of: find.byType(LoginGlassCard),
@@ -315,7 +319,7 @@ void main() {
         findsOneWidget,
       );
     }
-    expect(find.text('Log in'), findsOneWidget);
+    expect(find.text('Login'), findsOneWidget);
     expect(find.byIcon(Icons.arrow_forward_rounded), findsOneWidget);
 
     // The illustration rests on the card's top edge: half above, half over.
@@ -326,7 +330,7 @@ void main() {
     // ...and clear of the first field.
     expect(
       illustration.bottom,
-      lessThan(tester.getRect(find.text('University')).top),
+      lessThan(tester.getRect(find.text('Institusi Pendidikan')).top),
     );
 
     // The card keeps a slim margin, and the fields take most of its width.
@@ -354,7 +358,11 @@ void main() {
 
     // Each field shows its name centred inside it, never as a label above,
     // at its usual height.
-    for (final name in ['University', 'Username (NIM)', 'Password']) {
+    for (final name in [
+      'Institusi Pendidikan',
+      'Username (NIM/NISN)',
+      'Password',
+    ]) {
       final field = tester.getRect(_field(name));
       expect(
         tester.getRect(find.text(name)).center.dy,
@@ -390,9 +398,9 @@ void main() {
 
     await tester.tap(_button);
     await tester.pumpAndSettle();
-    expect(find.text('Please select your university.'), findsOneWidget);
-    expect(find.text('Please enter your NIM.'), findsOneWidget);
-    expect(find.text('Please enter your password.'), findsOneWidget);
+    expect(find.text('Pilih institusi pendidikan Anda.'), findsOneWidget);
+    expect(find.text('Masukkan NIM/NISN Anda.'), findsOneWidget);
+    expect(find.text('Masukkan password Anda.'), findsOneWidget);
     expect(login.submissions, isEmpty);
     await _capturePreview(tester, 'login_errors');
 
@@ -430,7 +438,7 @@ void main() {
     await _pumpLogin(tester);
 
     for (final (name, preview) in [
-      ('Username (NIM)', 'login_focus_nim'),
+      ('Username (NIM/NISN)', 'login_focus_nim'),
       ('Password', 'login_focus_password'),
     ]) {
       final input = find.widgetWithText(TextFormField, name);
@@ -476,25 +484,25 @@ void main() {
     expect(
       tester.getSemantics(_university),
       isSemantics(
-        label: 'University',
+        label: 'Institusi Pendidikan',
         value: '',
         isButton: true,
         hasTapAction: true,
       ),
     );
-    expect(label(input('Username (NIM)')), 'Username (NIM)');
+    expect(label(input('Username (NIM/NISN)')), 'Username (NIM/NISN)');
     expect(label(input('Password')), 'Password');
 
     await _fillForm(tester);
     expect(
       tester.getSemantics(_university),
       isSemantics(
-        label: 'University',
+        label: 'Institusi Pendidikan',
         value: 'Universitas Gadjah Mada',
         isButton: true,
       ),
     );
-    expect(label(input('Username (NIM)')), 'Username (NIM)');
+    expect(label(input('Username (NIM/NISN)')), 'Username (NIM/NISN)');
     expect(label(input('Password')), 'Password');
     semantics.dispose();
   });
@@ -525,7 +533,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Log in'), findsNothing);
+    expect(find.text('Login'), findsNothing);
     for (final field in tester.widgetList<TextField>(find.byType(TextField))) {
       expect(field.enabled, isFalse);
     }
@@ -554,7 +562,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Log in'), findsNothing);
+    expect(find.text('Login'), findsNothing);
     for (final field in tester.widgetList<TextField>(find.byType(TextField))) {
       expect(field.enabled, isFalse);
     }
@@ -587,7 +595,7 @@ void main() {
       },
     );
 
-    expect(find.text('Could not load universities.'), findsOneWidget);
+    expect(find.text('Gagal memuat institusi pendidikan.'), findsOneWidget);
     await _capturePreview(tester, 'login_universities_error');
 
     // Nothing to pick from: no picker, and no login without a university.
@@ -598,9 +606,9 @@ void main() {
     await tester.tap(_button);
     await tester.pumpAndSettle();
     expect(login.submissions, isEmpty);
-    expect(find.text('Could not load universities.'), findsOneWidget);
+    expect(find.text('Gagal memuat institusi pendidikan.'), findsOneWidget);
 
-    await tester.tap(find.text('Retry'));
+    await tester.tap(find.text('Coba lagi'));
     await tester.pumpAndSettle();
     expect(calls, 2);
   });
@@ -615,7 +623,7 @@ void main() {
       },
     );
 
-    const reason = 'No universities are available for login right now.';
+    const reason = 'Belum ada institusi pendidikan yang tersedia untuk login.';
     expect(find.text(reason), findsOneWidget);
     await tester.tap(_university);
     await tester.pumpAndSettle();
@@ -633,10 +641,43 @@ void main() {
     );
     await _capturePreview(tester, 'login_universities_empty');
 
-    await tester.tap(find.text('Retry'));
+    await tester.tap(find.text('Coba lagi'));
     await tester.pumpAndSettle();
     expect(calls, 2);
   });
+
+  for (final (state, universities)
+      in <(String, Future<List<University>> Function())>[
+        ('a failed load', () async => throw const NetworkException()),
+        ('an empty list', () async => const <University>[]),
+      ]) {
+    testWidgets('fits the institution field after $state on a narrow phone at '
+        '2x text', (tester) async {
+      var calls = 0;
+      await _pumpLogin(
+        tester,
+        width: 320,
+        height: 568,
+        textScale: 2,
+        universities: () {
+          calls++;
+          return universities();
+        },
+      );
+
+      expect(tester.takeException(), isNull);
+      // "Coba lagi" stays inside the field, on screen and tappable.
+      final field = tester.getRect(_university);
+      final retry = find.widgetWithText(TextButton, 'Coba lagi');
+      final button = tester.getRect(retry);
+      expect(button.left, greaterThanOrEqualTo(field.left));
+      expect(button.right, lessThanOrEqualTo(field.right + 0.5));
+      expect(field.right, lessThanOrEqualTo(320));
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+      expect(calls, 2);
+    });
+  }
 
   testWidgets('does not log in without a university while the list loads', (
     tester,
@@ -654,7 +695,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(login.submissions, isEmpty);
-    expect(find.text('Please select your university.'), findsOneWidget);
+    expect(find.text('Pilih institusi pendidikan Anda.'), findsOneWidget);
   });
 
   testWidgets('shows the University field while universities load', (
@@ -668,12 +709,12 @@ void main() {
 
     expect(
       find.descendant(
-        of: _field('University'),
+        of: _field('Institusi Pendidikan'),
         matching: find.byType(CircularProgressIndicator),
       ),
       findsOneWidget,
     );
-    expect(_placeholderOpacity(tester, 'University'), 1);
+    expect(_placeholderOpacity(tester, 'Institusi Pendidikan'), 1);
     await _capturePreview(tester, 'login_universities_loading');
   });
 
@@ -682,7 +723,7 @@ void main() {
   ) async {
     await _pumpLogin(tester);
     // Coming from the NIM field, with its keyboard up.
-    final nim = find.widgetWithText(TextFormField, 'Username (NIM)');
+    final nim = find.widgetWithText(TextFormField, 'Username (NIM/NISN)');
     await tester.showKeyboard(nim);
     expect(tester.testTextInput.isVisible, isTrue);
     final field = tester.getRect(_university);
@@ -781,15 +822,15 @@ void main() {
     await tester.pump();
     expect(tester.getRect(_picker), picker);
     expect(listed(), isEmpty);
-    expect(find.text('No universities found'), findsOneWidget);
+    expect(find.text('Institusi pendidikan tidak ditemukan'), findsOneWidget);
     expect(find.textContaining('“Harvard”'), findsOneWidget);
     await _capturePreview(tester, 'picker_no_results');
 
     // Clearing the search lists them all again.
-    await tester.tap(find.byTooltip('Clear search'));
+    await tester.tap(find.byTooltip('Hapus pencarian'));
     await tester.pump();
     expect(tester.widget<TextField>(_search).controller!.text, isEmpty);
-    expect(find.text('No universities found'), findsNothing);
+    expect(find.text('Institusi pendidikan tidak ditemukan'), findsNothing);
     expect(listed().take(2), [
       'Universitas Gadjah Mada',
       'Institut Teknologi Bandung',

@@ -16,6 +16,7 @@ class HomeOverviewCard extends StatelessWidget {
     required this.name,
     required this.avatarUrl,
     required this.nim,
+    required this.identifierLabel,
     required this.division,
     required this.program,
     super.key,
@@ -24,13 +25,18 @@ class HomeOverviewCard extends StatelessWidget {
   final String name;
   final String? avatarUrl;
   final String? nim;
+
+  /// What [nim] is called at the participant's institution: NIM, NISN, or
+  /// NIM/NISN while unknown.
+  final String? identifierLabel;
   final String? division;
   final String? program;
 
   @override
   Widget build(BuildContext context) {
     final details = [
-      if (nim != null && nim!.trim().isNotEmpty) 'NIM: $nim',
+      if (nim != null && nim!.trim().isNotEmpty)
+        '${identifierLabel ?? 'NIM/NISN'}: $nim',
       if (division != null && division!.trim().isNotEmpty) division!,
       if (program != null && program!.trim().isNotEmpty) program!,
     ];
