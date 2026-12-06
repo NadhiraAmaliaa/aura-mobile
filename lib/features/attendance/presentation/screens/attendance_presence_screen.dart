@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -596,13 +597,17 @@ class _AttendancePresenceScreenState
                           .openAppSettings(),
                     ),
                   ],
-                  const SizedBox(height: 12),
-                  _CoordinatesCard(
-                    position: position,
-                    loading: locationState is LocationLoading,
-                    onRefresh: () =>
-                        ref.read(currentLocationProvider.notifier).fetch(),
-                  ),
+                  // Development aid only: debug builds show the raw fix;
+                  // release and profile builds omit the card and its spacing.
+                  if (kDebugMode) ...[
+                    const SizedBox(height: 12),
+                    _CoordinatesCard(
+                      position: position,
+                      loading: locationState is LocationLoading,
+                      onRefresh: () =>
+                          ref.read(currentLocationProvider.notifier).fetch(),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   Row(
                     children: [
