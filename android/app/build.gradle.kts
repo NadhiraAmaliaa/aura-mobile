@@ -20,6 +20,36 @@ val mapsApiKey: String =
         properties.getProperty("MAPS_API_KEY") ?: ""
     }
 
+// Release signing comes from the git-ignored android/key.properties (storeFile,
+// storePassword, keyAlias, keyPassword); the keystore itself lives outside the
+// repository. Debug and profile builds keep the standard debug key and need
+// none of this. Release builds never fall back to the debug key: if the file
+// is missing or incomplete, any release build fails (see the guard below).
+// Messages name the missing setting only, never a value.
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties =
+    Properties().apply {
+        if (keystorePropertiesFile.exists()) {
+            keystorePropertiesFile.inputStream().use { load(it) }
+        }
+    }
+val releaseSigningProblem: String? =
+    run {
+        if (!keystorePropertiesFile.exists()) {
+            return@run "android/key.properties was not found"
+        }
+        val missing =
+            listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+                .firstOrNull { keystoreProperties.getProperty(it).isNullOrBlank() }
+        if (missing != null) {
+            return@run "android/key.properties has no value for '$missing'"
+        }
+        if (!file(keystoreProperties.getProperty("storeFile")).isFile) {
+            return@run "the keystore named by storeFile in android/key.properties does not exist"
+        }
+        null
+    }
+
 android {
     namespace = "id.aura.app"
     compileSdk = flutter.compileSdkVersion
@@ -43,13 +73,45 @@ android {
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
     }
 
-    buildTypes {
-        release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+    signingConfigs {
+        if (releaseSigningProblem == null) {
+            create("release") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
         }
     }
+
+    buildTypes {
+        release {
+            // Only the dedicated release key; there is deliberately no else
+            // branch, and the guard below stops any release build without it.
+            if (releaseSigningProblem == null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
+    }
+}
+
+// Fail before any work when a release build or packaging task is requested
+// without release signing, so no unsigned or debug-signed release is produced.
+// Covers assemble/bundle/package/sign/install tasks of every release variant
+// (`flutter build apk|appbundle --release`, `flutter run --release`, Gradle).
+val appProject = project
+val releasePackagingTask =
+    Regex("^(assemble|bundle|package|sign|install|validateSigning).*Release.*")
+gradle.taskGraph.whenReady {
+    val problem = releaseSigningProblem ?: return@whenReady
+    val requested =
+        allTasks.firstOrNull { it.project == appProject && releasePackagingTask.matches(it.name) }
+            ?: return@whenReady
+    throw GradleException(
+        "Release signing is not configured: $problem (task ${requested.path}). " +
+            "Create android/key.properties pointing at the AURA release keystore. " +
+            "Release builds never fall back to the debug key.",
+    )
 }
 
 kotlin {
