@@ -14,6 +14,7 @@ import '../../../../shared/widgets/aura_dialog.dart';
 import '../../../../shared/widgets/aura_form.dart';
 import '../../../../shared/widgets/aura_notice.dart';
 import '../../../../shared/widgets/aura_snack_bar.dart';
+import '../../../late_arrival/presentation/widgets/late_arrival_lock_notice.dart';
 import '../../data/local/attendance_queue_entry.dart';
 import '../../data/models/attendance_models.dart';
 import '../attendance_day.dart';
@@ -608,6 +609,9 @@ class _AttendancePresenceScreenState
                           ref.read(currentLocationProvider.notifier).fetch(),
                     ),
                   ],
+                  // Today's Izin Datang Terlambat lock, right above the
+                  // buttons it affects; nothing otherwise.
+                  LateArrivalLockNotice(today: today),
                   const SizedBox(height: 16),
                   Row(
                     children: [

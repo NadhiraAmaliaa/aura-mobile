@@ -1,5 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../../../late_arrival/data/models/late_arrival_models.dart';
+
 part 'attendance_models.freezed.dart';
 part 'attendance_models.g.dart';
 
@@ -56,6 +58,11 @@ abstract class TodayLeaveModel with _$TodayLeaveModel {
 }
 
 /// Today's snapshot: working hours plus any record or approved leave.
+///
+/// [lateArrivalNotice] is today's Izin Datang Terlambat notice, if any. It is
+/// cached with the snapshot, so the check-in lock it implies holds offline and
+/// across app restarts. A payload from an older backend (or a snapshot cached
+/// by an older app build) has no such key and reads as `null`.
 @freezed
 abstract class AttendanceTodayModel with _$AttendanceTodayModel {
   const factory AttendanceTodayModel({
@@ -64,6 +71,8 @@ abstract class AttendanceTodayModel with _$AttendanceTodayModel {
     @JsonKey(name: 'work_hours') required WorkHoursModel workHours,
     AttendanceModel? attendance,
     TodayLeaveModel? leave,
+    @JsonKey(name: 'late_arrival_notice')
+    LateArrivalNoticeModel? lateArrivalNotice,
   }) = _AttendanceTodayModel;
 
   factory AttendanceTodayModel.fromJson(Map<String, dynamic> json) =>

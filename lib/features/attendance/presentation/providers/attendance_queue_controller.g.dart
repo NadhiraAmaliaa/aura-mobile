@@ -71,7 +71,7 @@ final class AttendanceQueueControllerProvider
 }
 
 String _$attendanceQueueControllerHash() =>
-    r'3a0f7aed820c2b92f64cffc74e983f30c9d5450c';
+    r'ccaa3ab5e4ac0720755297e860d3501ef4f260b6';
 
 /// Owns the offline attendance queue for the UI.
 ///

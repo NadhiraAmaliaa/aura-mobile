@@ -4,6 +4,7 @@ import '../../../../core/error/app_exception.dart';
 import '../../../../core/network/api_result.dart';
 import '../../../../core/network/connectivity_providers.dart';
 import '../../../auth/presentation/providers/current_user_provider.dart';
+import '../../../late_arrival/data/late_arrival_cache_rules.dart';
 import '../../data/attendance_providers.dart';
 import '../../data/local/dashboard_cache_store.dart';
 import '../../data/local/offline_providers.dart';
@@ -85,6 +86,11 @@ class AttendanceDashboardNotifier extends _$AttendanceDashboardNotifier {
     // cache when we know the owner.
     if (userId != null) {
       try {
+        data = await _keepKnownLateArrivalNotice(cache, userId, data);
+      } on Object {
+        // Ignore — without a readable cache there is nothing to keep.
+      }
+      try {
         await cache.save(userId, data);
       } on Object {
         // Ignore — the live payload is authoritative; the cache is an optimisation.
@@ -92,4 +98,16 @@ class AttendanceDashboardNotifier extends _$AttendanceDashboardNotifier {
     }
     return data;
   }
+
+  /// Keeps today's confirmed Izin Datang Terlambat notice that this device
+  /// already knows when a freshly loaded snapshot of the same date lacks it
+  /// (a load already in flight when the notice was sent). A provisional,
+  /// unconfirmed notice is not kept: the fresh snapshot decides. See
+  /// [keepKnownLateArrivalNotice].
+  Future<AttendanceDashboardModel> _keepKnownLateArrivalNotice(
+    DashboardCacheStore cache,
+    int userId,
+    AttendanceDashboardModel data,
+  ) async =>
+      keepKnownLateArrivalNotice(cached: await cache.read(userId), fresh: data);
 }

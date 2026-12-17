@@ -14,6 +14,7 @@ const _destinations = [
   (title: 'Menunggu Persetujuan', name: RouteNames.leavePending),
   (title: 'Riwayat Pengajuan', name: RouteNames.leaveHistory),
   (title: 'Surat Pulang Cepat', name: RouteNames.leaveSurat),
+  (title: 'Izin Datang Terlambat', name: RouteNames.leaveLateArrival),
 ];
 
 /// Pumps the landing page at `/leave` with stub children registered under the
@@ -42,6 +43,7 @@ Future<GoRouter> _pumpLanding(
             (RoutePaths.leavePending, RouteNames.leavePending),
             (RoutePaths.leaveHistory, RouteNames.leaveHistory),
             (RoutePaths.leaveSurat, RouteNames.leaveSurat),
+            (RoutePaths.leaveLateArrival, RouteNames.leaveLateArrival),
           ])
             GoRoute(
               path: path,
@@ -205,23 +207,71 @@ void main() {
     ]) {
       expect(find.text(removed), findsNothing);
     }
-    // No arrow in the pill; only Surat Pulang Cepat keeps its chevron.
+    // No arrow in the pill; only Surat Pulang Cepat and Izin Datang
+    // Terlambat keep a chevron, each in its own card.
     expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
-    expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
-    final chevronCard = find
-        .ancestor(
-          of: find.byIcon(Icons.chevron_right_rounded),
-          matching: find.byType(InkWell),
-        )
-        .first;
+    expect(find.byIcon(Icons.chevron_right_rounded), findsNWidgets(2));
+    for (final (index, title) in [
+      'Surat Pulang Cepat',
+      'Izin Datang Terlambat',
+    ].indexed) {
+      final chevronCard = find
+          .ancestor(
+            of: find.byIcon(Icons.chevron_right_rounded).at(index),
+            matching: find.byType(InkWell),
+          )
+          .first;
+      expect(
+        find.descendant(of: chevronCard, matching: find.text(title)),
+        findsOneWidget,
+      );
+    }
+    // Title only, like Surat Pulang Cepat.
     expect(
-      find.descendant(
-        of: chevronCard,
-        matching: find.text('Surat Pulang Cepat'),
-      ),
-      findsOneWidget,
+      find.text('Beri tahu Mentor jika Anda akan datang terlambat hari ini.'),
+      findsNothing,
     );
   });
+
+  testWidgets(
+    'Izin Datang Terlambat sits right below Surat Pulang Cepat at its size, '
+    'with the amber accent',
+    (tester) async {
+      await _pumpLanding(tester, height: 2000);
+      final letter = _cardRect(tester, 'Surat Pulang Cepat');
+      final lateArrival = _cardRect(tester, 'Izin Datang Terlambat');
+      expect(lateArrival.top - letter.bottom, 16);
+      expect(lateArrival.left, letter.left);
+      expect(lateArrival.width, letter.width);
+      expect(lateArrival.height, letter.height);
+      // Below it, the reminder still closes the page.
+      expect(
+        tester.getRect(find.text('Catatan Penting')).top,
+        greaterThan(lateArrival.bottom),
+      );
+
+      final card = find
+          .ancestor(
+            of: find.text('Izin Datang Terlambat'),
+            matching: find.byType(InkWell),
+          )
+          .first;
+      final icon = tester.widget<Icon>(
+        find.descendant(
+          of: card,
+          matching: find.byIcon(Icons.more_time_rounded),
+        ),
+      );
+      expect(icon.color, const Color(0xFF97610B));
+      final chevron = tester.widget<Icon>(
+        find.descendant(
+          of: card,
+          matching: find.byIcon(Icons.chevron_right_rounded),
+        ),
+      );
+      expect(chevron.color, const Color(0xFF97610B));
+    },
+  );
 
   testWidgets('each card is one accessible button; the note is not', (
     tester,
@@ -234,7 +284,10 @@ void main() {
         'Menunggu Persetujuan',
         'Riwayat Pengajuan',
         'Surat Pulang Cepat',
+        'Izin Datang Terlambat',
       ]) {
+        await tester.scrollUntilVisible(find.bySemanticsLabel(label), 120);
+        await tester.pumpAndSettle();
         expect(
           tester.getSemantics(find.bySemanticsLabel(label)),
           matchesSemantics(label: label, isButton: true, hasTapAction: true),

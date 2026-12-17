@@ -196,6 +196,7 @@ class AttendanceQueueController extends _$AttendanceQueueController {
             'Anda sudah melakukan check in hari ini.',
           );
         }
+        _assertNotLockedByLateArrivalNotice(current, now, 'Check In');
         final cutoff = _checkInCutoff(current, workMode, now);
         if (cutoff != null && now.isAfter(cutoff.deadline)) {
           throw AttendanceRuleException(
@@ -209,6 +210,7 @@ class AttendanceQueueController extends _$AttendanceQueueController {
             'Anda harus Check In terlebih dahulu sebelum Check Out.',
           );
         }
+        _assertNotLockedByLateArrivalNotice(current, now, 'Check Out');
         final checkInMoment = _checkInMoment(serverCheckInTime, pending, now);
         if (checkInMoment != null && !now.isAfter(checkInMoment)) {
           throw const AttendanceRuleException(
@@ -238,6 +240,85 @@ class AttendanceQueueController extends _$AttendanceQueueController {
       }
     }
   }
+
+  /// Blocks a capture while today's Izin Datang Terlambat (IDT) lock holds,
+  /// mirroring the backend `AttendanceService::assertNotLockedByLateArrivalNotice`
+  /// so a capture the server would reject never reaches the queue.
+  ///
+  /// The lock holds while [today] (already the snapshot for [now]'s day)
+  /// carries a notice, it is a working day with a start time, and [now] cut to
+  /// whole seconds (as `captured_at` is sent) is not after the Master Absensi
+  /// start. It is the exact complement of the backend late test: 08:00:00 is
+  /// locked and 08:00:01 is allowed (then late, except Dinas). A capture made
+  /// before the notice was submitted, same second included, predates it and is
+  /// never locked, like the backend rule. The work mode plays no part.
+  ///
+  /// A provisional notice (sent, but its outcome unconfirmed for lack of a
+  /// connection) locks the same way, from the moment it was sent: the server
+  /// may already hold it, and a capture it would reject must not be queued.
+  /// Its message says the status is unconfirmed; the next online dashboard
+  /// load confirms or clears it.
+  void _assertNotLockedByLateArrivalNotice(
+    AttendanceTodayModel? today,
+    DateTime now,
+    String action,
+  ) {
+    final notice = today?.lateArrivalNotice;
+    if (today == null || notice == null || !today.isWorkingDay) return;
+
+    final local = now.toLocal();
+    final startLabel = today.workHours.start;
+    final start = _timeOnDay(startLabel, local);
+    if (startLabel == null || start == null) return;
+
+    final capturedSecond = DateTime(
+      local.year,
+      local.month,
+      local.day,
+      local.hour,
+      local.minute,
+      local.second,
+    );
+    if (capturedSecond.isAfter(start)) return;
+
+    final submittedAt = DateTime.tryParse(notice.submittedAt ?? '');
+    if (submittedAt != null &&
+        !capturedSecond.isAfter(_wholeSecond(submittedAt))) {
+      return;
+    }
+
+    final label = startLabel.length >= 5
+        ? startLabel.substring(0, 5)
+        : startLabel;
+    throw AttendanceRuleException(
+      notice.unconfirmed
+          ? 'Status Izin Datang Terlambat Anda belum terkonfirmasi. $action '
+                'dapat dilakukan setelah pukul $label, atau sambungkan ke '
+                'internet untuk memperbarui status.'
+          : 'Anda telah mengajukan Izin Datang Terlambat. $action dapat '
+                'dilakukan setelah pukul $label.',
+    );
+  }
+
+  /// [label] (`HH:mm`, seconds ignored) on [day]'s local date, or `null` when
+  /// it cannot be parsed.
+  DateTime? _timeOnDay(String? label, DateTime day) {
+    if (label == null || label.isEmpty) return null;
+    final parts = label.split(':');
+    if (parts.length < 2) return null;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null) return null;
+    return DateTime(day.year, day.month, day.day, h, m);
+  }
+
+  /// [moment] without its sub-second part.
+  DateTime _wholeSecond(DateTime moment) => moment.subtract(
+    Duration(
+      milliseconds: moment.millisecond,
+      microseconds: moment.microsecond,
+    ),
+  );
 
   /// The check-in deadline for [today]'s work day, mirroring the backend
   /// `Attendance::checkInDeadline`. Returns `null` (no deadline) for Dinas, a

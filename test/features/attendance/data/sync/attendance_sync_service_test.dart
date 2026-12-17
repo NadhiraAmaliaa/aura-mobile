@@ -9,6 +9,7 @@ import 'package:aura_mobile/features/attendance/data/local/dashboard_cache_store
 import 'package:aura_mobile/features/attendance/data/models/attendance_models.dart';
 import 'package:aura_mobile/features/attendance/data/sync/attendance_sync_service.dart';
 import 'package:aura_mobile/features/attendance/domain/repositories/attendance_repository.dart';
+import 'package:aura_mobile/features/late_arrival/data/models/late_arrival_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -495,6 +496,35 @@ void main() {
           cache.byUser[_userId],
           cached.copyWith(today: cached.today.copyWith(attendance: returned)),
         );
+      },
+    );
+
+    test(
+      "keeps today's Izin Datang Terlambat notice in the snapshot",
+      () async {
+        const notice = LateArrivalNoticeModel(
+          id: 9,
+          date: '2026-07-12',
+          reason: 'Ban motor bocor di jalan.',
+          submittedAt: '2026-07-12T07:40:00+07:00',
+        );
+        final cached = _cachedDashboard();
+        final cache = _FakeDashboardCache({
+          _userId: cached.copyWith(
+            today: cached.today.copyWith(lateArrivalNotice: notice),
+          ),
+        });
+        final service = serviceWith(
+          _ScriptedRepository(fallback: Success(_record())),
+          dashboardCache: cache,
+        );
+
+        await service.enqueue(_entry('ci'));
+
+        final today = cache.byUser[_userId]!.today;
+        expect(today.attendance, _record());
+        // The offline lock source survives the post-sync update.
+        expect(today.lateArrivalNotice, notice);
       },
     );
 

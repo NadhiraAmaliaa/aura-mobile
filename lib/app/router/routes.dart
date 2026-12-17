@@ -21,6 +21,11 @@ abstract final class RoutePaths {
   // Reserved for later slices (submission → S4, letter utility → S5).
   static const String leaveSubmit = 'submit';
   static const String leaveSurat = 'surat-pulang-cepat';
+  // Izin Datang Terlambat, on the Izin page below Surat Pulang Cepat, with
+  // its form and the detail of one notice (passed as `extra`).
+  static const String leaveLateArrival = 'izin-datang-terlambat';
+  static const String leaveLateArrivalSubmit = 'ajukan';
+  static const String leaveLateArrivalDetail = 'detail';
 
   // Profile feature children (relative to `/profile`).
   static const String profileInternship = 'informasi-magang';
@@ -47,6 +52,9 @@ abstract final class RouteNames {
   // Reserved for later slices (submission → S4, letter utility → S5).
   static const String leaveSubmit = 'leave-submit';
   static const String leaveSurat = 'leave-surat';
+  static const String leaveLateArrival = 'leave-late-arrival';
+  static const String leaveLateArrivalSubmit = 'leave-late-arrival-submit';
+  static const String leaveLateArrivalDetail = 'leave-late-arrival-detail';
 
   // Profile feature children.
   static const String profileInternship = 'profile-internship';

@@ -80,7 +80,7 @@ final class AttendanceDashboardNotifierProvider
 }
 
 String _$attendanceDashboardNotifierHash() =>
-    r'bd81d20680ec30b2012563218a9f1864445d7e67';
+    r'6c3d20b9d2c7474eb9154899ca49204cb29808b6';
 
 /// Loads the attendance dashboard (today's snapshot + monthly recap).
 ///
