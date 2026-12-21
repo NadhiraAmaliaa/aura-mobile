@@ -40,10 +40,7 @@ AppException mapDioException(DioException e) {
       return RequestCancelledException(cause: e);
 
     case DioExceptionType.badCertificate:
-      return NetworkException(
-        message: 'Could not verify the server certificate.',
-        cause: e,
-      );
+      return NetworkException(message: certificateErrorMessage, cause: e);
 
     case DioExceptionType.unknown:
       return UnknownException(cause: e.error ?? e);

@@ -20,12 +20,19 @@ sealed class AppException implements Exception {
 }
 
 /// No connectivity / DNS / socket failure.
+///
+/// The default message holds both for a device without internet and for one
+/// online while the AURA server cannot be reached: the app cannot tell them
+/// apart from the failure alone.
 class NetworkException extends AppException {
-  const NetworkException({
-    String message = 'No internet connection.',
-    Object? cause,
-  }) : super(message, cause: cause);
+  const NetworkException({String message = networkErrorMessage, Object? cause})
+    : super(message, cause: cause);
 }
+
+/// The default [NetworkException] message.
+const networkErrorMessage =
+    'Tidak dapat terhubung ke server AURA. Periksa koneksi internet Anda, '
+    'lalu coba lagi.';
 
 /// A request exceeded its timeout.
 ///
@@ -33,10 +40,21 @@ class NetworkException extends AppException {
 /// `dart:async`'s `TimeoutException`.
 class RequestTimeoutException extends AppException {
   const RequestTimeoutException({
-    String message = 'The request timed out.',
+    String message = timeoutErrorMessage,
     Object? cause,
   }) : super(message, cause: cause);
 }
+
+/// The default [RequestTimeoutException] message.
+const timeoutErrorMessage =
+    'Server AURA tidak merespons. Periksa koneksi internet Anda, lalu coba '
+    'lagi.';
+
+/// The message of a [NetworkException] for a server certificate that could
+/// not be verified.
+const certificateErrorMessage =
+    'Koneksi aman ke server AURA tidak dapat diverifikasi. Periksa jaringan '
+    'Anda, lalu coba lagi.';
 
 /// 401 — authentication is missing, expired, or revoked.
 class UnauthorizedException extends AppException {
