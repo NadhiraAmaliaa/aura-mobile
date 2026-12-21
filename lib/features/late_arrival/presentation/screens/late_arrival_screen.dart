@@ -205,7 +205,7 @@ class _TodayCardState extends ConsumerState<_TodayCard> {
         title: 'Status pengajuan belum terkonfirmasi',
         body:
             'Koneksi terputus sebelum server menjawab. Untuk sementara Check '
-            'In dan Check Out dikunci sampai lewat pukul $startLabel.',
+            'In dikunci sampai lewat pukul $startLabel.',
         action: 'Perbarui Status',
         onAction: _updateStatus,
         isBusy: _updating,
@@ -317,8 +317,8 @@ class _TodayCardState extends ConsumerState<_TodayCard> {
   static String _sentBody(LateArrivalNoticeModel? notice, String startLabel) {
     final submitted = lateArrivalServerTime(notice?.submittedAt);
     final lock =
-        'Check In dan Check Out dapat dilakukan setelah pukul $startLabel '
-        'dengan status Terlambat (mode Dinas tetap Hadir).';
+        'Check In hanya dapat dilakukan setelah pukul $startLabel dengan '
+        'status Terlambat (mode Dinas tetap Hadir).';
     return submitted == null ? lock : 'Diajukan pukul $submitted. $lock';
   }
 

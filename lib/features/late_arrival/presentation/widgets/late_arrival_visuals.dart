@@ -31,11 +31,12 @@ abstract final class LateArrivalText {
     letterSpacing: 0,
   );
 
-  /// Free text (the reason): lighter, so a paragraph reads as text.
+  /// Free text (the reason): regular weight, so a long paragraph reads as
+  /// text.
   static const prose = TextStyle(
     color: AuraForm.heading,
     fontSize: 15,
-    fontWeight: FontWeight.w500,
+    fontWeight: FontWeight.w400,
     height: 1.45,
     letterSpacing: 0,
   );

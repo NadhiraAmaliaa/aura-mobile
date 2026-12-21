@@ -350,8 +350,8 @@ VoidCallback? _onPressed(WidgetTester tester, String label) =>
 const _submitLabel = 'Ajukan Izin Datang Terlambat';
 const _sendLabel = 'Kirim Izin Datang Terlambat';
 const _formNotice =
-    'Setelah pengajuan dikirim, Check In dan Check Out hanya dapat dilakukan '
-    'setelah pukul 08:00. Pengajuan tidak dapat dibatalkan.';
+    'Setelah pengajuan dikirim, Check In hanya dapat dilakukan setelah pukul '
+    '08:00. Pengajuan tidak dapat dibatalkan.';
 
 /// Answers the file picker with [path] (or a cancel when null).
 void _pickerReturns(WidgetTester tester, String? path) {
@@ -522,12 +522,13 @@ void main() {
       expect(find.text('Check In dibuka setelah pukul 08:00'), findsOneWidget);
       expect(
         find.text(
-          'Diajukan pukul 07:41. Check In dan Check Out dapat dilakukan '
-          'setelah pukul 08:00 dengan status Terlambat (mode Dinas tetap '
-          'Hadir).',
+          'Diajukan pukul 07:41. Check In hanya dapat dilakukan setelah '
+          'pukul 08:00 dengan status Terlambat (mode Dinas tetap Hadir).',
         ),
         findsOneWidget,
       );
+      // The information names Check In only.
+      expect(find.textContaining('Check Out'), findsNothing);
       expect(find.text(_submitLabel), findsNothing);
       expect(find.text('Kirim Ulang Pengajuan'), findsNothing);
     });
@@ -699,6 +700,12 @@ void main() {
       expect(find.text(_reason), findsOneWidget);
       expect(find.text('foto-ban-bocor.jpg'), findsOneWidget);
       expect(find.text('Terkirim'), findsOneWidget);
+      // The reason reads as plain text; the other values keep their weight.
+      FontWeight? weight(String text) =>
+          tester.widget<Text>(find.text(text)).style?.fontWeight;
+      expect(weight(_reason), FontWeight.w400);
+      expect(weight('Senin, 14 Desember 2026'), FontWeight.w600);
+      expect(weight('07:41:26 WIB'), FontWeight.w600);
 
       await tester.tap(find.text('Lihat'));
       await _settle(tester);
@@ -754,8 +761,8 @@ void main() {
       await openForm(tester, today: _today(start: '07:30'));
       expect(
         find.text(
-          'Setelah pengajuan dikirim, Check In dan Check Out hanya dapat '
-          'dilakukan setelah pukul 07:30. Pengajuan tidak dapat dibatalkan.',
+          'Setelah pengajuan dikirim, Check In hanya dapat dilakukan setelah '
+          'pukul 07:30. Pengajuan tidak dapat dibatalkan.',
         ),
         findsOneWidget,
       );

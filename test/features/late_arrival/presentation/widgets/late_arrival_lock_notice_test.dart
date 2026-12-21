@@ -61,17 +61,16 @@ Future<_Clock> _pump(
 }
 
 const _activeTitle = 'Izin Datang Terlambat aktif';
-const _activeBody =
-    'Check In dan Check Out dapat dilakukan setelah pukul 08:00.';
+const _activeBody = 'Check In hanya dapat dilakukan setelah pukul 08:00.';
 const _unconfirmedTitle = 'Izin Datang Terlambat belum terkonfirmasi';
 
 void main() {
-  testWidgets('a notice locks: Check In and Check Out open after the start', (
-    tester,
-  ) async {
+  testWidgets('a notice locks: Check In opens after the start', (tester) async {
     await _pump(tester, _today(), at: DateTime(2026, 12, 14, 7, 45));
     expect(find.text(_activeTitle), findsOneWidget);
     expect(find.text(_activeBody), findsOneWidget);
+    // Information only: it names Check In, not Check Out.
+    expect(find.textContaining('Check Out'), findsNothing);
   });
 
   testWidgets('follows the Master Absensi start', (tester) async {
@@ -81,7 +80,7 @@ void main() {
       at: DateTime(2026, 12, 14, 7, 10),
     );
     expect(
-      find.text('Check In dan Check Out dapat dilakukan setelah pukul 07:30.'),
+      find.text('Check In hanya dapat dilakukan setelah pukul 07:30.'),
       findsOneWidget,
     );
   });
@@ -95,8 +94,8 @@ void main() {
     expect(find.text(_unconfirmedTitle), findsOneWidget);
     expect(
       find.text(
-        'Check In dan Check Out dikunci sampai lewat pukul 08:00, atau '
-        'sambungkan ke internet untuk memperbarui status.',
+        'Check In dikunci sampai lewat pukul 08:00, atau sambungkan ke '
+        'internet untuk memperbarui status.',
       ),
       findsOneWidget,
     );

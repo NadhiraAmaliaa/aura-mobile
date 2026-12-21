@@ -43,8 +43,8 @@ const lateArrivalUnavailableMessage =
 /// confirm the outcome. A provisional notice then keeps the check-in lock.
 const lateArrivalUnconfirmedMessage =
     'Koneksi terputus sebelum pengajuan terkonfirmasi. Untuk sementara Check '
-    'In dan Check Out dikunci sampai lewat jam masuk. Buka kembali saat '
-    'online untuk memperbarui status, atau kirim ulang pengajuan.';
+    'In dikunci sampai lewat jam masuk. Buka kembali saat online untuk '
+    'memperbarui status, atau kirim ulang pengajuan.';
 
 /// Shown when the server is reachable but holds no notice after a failed send.
 const lateArrivalNotStoredMessage =

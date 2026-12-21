@@ -99,9 +99,8 @@ class _LateArrivalSubmitScreenState
           colors: AuraNotice.warning,
           icon: Icons.lock_clock_outlined,
           body:
-              'Setelah pengajuan dikirim, Check In dan Check Out hanya dapat '
-              'dilakukan setelah ${_startPhrase()}. Pengajuan tidak dapat '
-              'dibatalkan.',
+              'Setelah pengajuan dikirim, Check In hanya dapat dilakukan '
+              'setelah ${_startPhrase()}. Pengajuan tidak dapat dibatalkan.',
         ),
         const SizedBox(height: AuraForm.sectionGap),
 

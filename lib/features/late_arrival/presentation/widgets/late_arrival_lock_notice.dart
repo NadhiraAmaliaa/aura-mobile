@@ -8,7 +8,9 @@ import 'late_arrival_clock.dart';
 import 'late_arrival_visuals.dart';
 
 /// The Presensi page's notice while today's Izin Datang Terlambat lock holds:
-/// Check In and Check Out open after the Master Absensi start. A provisional
+/// Check In opens after the Master Absensi start. The lock itself still covers
+/// Check Out too (see the capture rule); the text names Check In only, as the
+/// action that comes first. A provisional
 /// notice (outcome unconfirmed) says so and how to update it.
 ///
 /// Informational only: the buttons stay as they are, and a capture during the
@@ -46,17 +48,15 @@ class LateArrivalLockNotice extends StatelessWidget {
                   icon: Icons.sync_problem_rounded,
                   title: 'Izin Datang Terlambat belum terkonfirmasi',
                   body:
-                      'Check In dan Check Out dikunci sampai lewat pukul '
-                      '$label, atau sambungkan ke internet untuk memperbarui '
-                      'status.',
+                      'Check In dikunci sampai lewat pukul $label, atau '
+                      'sambungkan ke internet untuk memperbarui status.',
                 )
               : LateArrivalNotice(
                   colors: AuraNotice.warning,
                   icon: Icons.lock_clock_outlined,
                   title: 'Izin Datang Terlambat aktif',
                   body:
-                      'Check In dan Check Out dapat dilakukan setelah pukul '
-                      '$label.',
+                      'Check In hanya dapat dilakukan setelah pukul $label.',
                 ),
         );
       },

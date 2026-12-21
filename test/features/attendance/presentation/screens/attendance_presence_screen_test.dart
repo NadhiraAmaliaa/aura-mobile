@@ -684,9 +684,7 @@ void main() {
 
       expect(find.text(title), findsOneWidget);
       expect(
-        find.text(
-          'Check In dan Check Out dapat dilakukan setelah pukul 08:00.',
-        ),
+        find.text('Check In hanya dapat dilakukan setelah pukul 08:00.'),
         findsOneWidget,
       );
       final notice = tester.getRect(
