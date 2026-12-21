@@ -7,6 +7,7 @@ import '../../../../app/router/routes.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../../shared/theme/system_bars.dart';
 import '../../../attendance/presentation/providers/attendance_dashboard_notifier.dart';
+import '../../../attendance/presentation/widgets/rejected_attendance_notice.dart';
 import '../../../auth/data/models/user_model.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../../auth/presentation/providers/auth_state.dart';
@@ -84,7 +85,7 @@ class HomeScreen extends ConsumerWidget {
       ),
     );
 
-    return Theme(
+    final page = Theme(
       data: _theme,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: auraSystemBars,
@@ -146,6 +147,9 @@ class HomeScreen extends ConsumerWidget {
         ),
       ),
     );
+
+    // Tells about any offline capture the server rejected, over Home.
+    return RejectedAttendanceNotice(child: page);
   }
 }
 

@@ -11,6 +11,7 @@ import 'package:aura_mobile/features/attendance/data/local/offline_providers.dar
 import 'package:aura_mobile/features/attendance/data/models/attendance_models.dart';
 import 'package:aura_mobile/features/attendance/domain/repositories/attendance_repository.dart';
 import 'package:aura_mobile/features/auth/presentation/providers/current_user_provider.dart';
+import 'package:aura_mobile/features/late_arrival/data/models/late_arrival_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -165,6 +166,41 @@ void main() {
 
       expect(repository.dashboardCalls, 0);
       expect(repository.locationsCalls, 0);
+    });
+
+    // App start never touches a cached snapshot, so today's Izin Datang
+    // Terlambat notice (the offline check-in lock) survives it. Screens stay
+    // behind the splash until this bootstrap is ready, so a notice cannot be
+    // submitted while it runs either.
+    test('keeps a cached Izin Datang Terlambat notice on app start', () async {
+      const notice = LateArrivalNoticeModel(
+        id: 9,
+        date: '2026-07-12',
+        reason: 'Ban motor bocor di jalan.',
+        submittedAt: '2026-07-12T07:40:00+07:00',
+      );
+      final cached = _dashboard.copyWith(
+        today: _dashboard.today.copyWith(lateArrivalNotice: notice),
+      );
+      final repository = _FakeAttendanceRepository(
+        // Online, with a payload lacking the notice: still not fetched.
+        dashboardResult: const Success(_dashboard),
+        locationsResult: const Success(_offices),
+      );
+      final dashboardCache = _FakeDashboardCache()..byUser[7] = cached;
+      final officeCache = _FakeOfficeCache()
+        ..offices = _offices
+        ..initialized = true;
+      final container = _container(
+        repository: repository,
+        dashboardCache: dashboardCache,
+        officeCache: officeCache,
+      );
+
+      await container.read(offlineBootstrapProvider.future);
+
+      expect(repository.dashboardCalls, 0);
+      expect(dashboardCache.byUser[7]!.today.lateArrivalNotice, notice);
     });
 
     test('surfaces an error when the dashboard fetch fails', () async {

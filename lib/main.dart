@@ -2,11 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/app.dart';
 import 'core/config/env.dart';
+import 'core/files/attachment_file_selector.dart';
 import 'core/observability/sentry_init.dart';
 import 'core/providers/core_providers.dart';
 
 void main() {
   final env = AppEnv.fromDartDefines();
+  // On Android, picked attachments are read without loading them into memory.
+  useAttachmentFileSelector();
 
   bootstrap(
     env: env,

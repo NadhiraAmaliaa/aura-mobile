@@ -9,6 +9,10 @@ import '../../features/auth/presentation/providers/auth_notifier.dart';
 import '../../features/auth/presentation/providers/auth_state.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
+import '../../features/late_arrival/data/models/late_arrival_models.dart';
+import '../../features/late_arrival/presentation/screens/late_arrival_detail_screen.dart';
+import '../../features/late_arrival/presentation/screens/late_arrival_screen.dart';
+import '../../features/late_arrival/presentation/screens/late_arrival_submit_screen.dart';
 import '../../features/leave/presentation/providers/leave_list_state.dart';
 import '../../features/leave/presentation/screens/leave_detail_screen.dart';
 import '../../features/leave/presentation/screens/leave_landing_screen.dart';
@@ -157,6 +161,28 @@ GoRouter router(Ref ref) {
             path: RoutePaths.leaveSurat,
             name: RouteNames.leaveSurat,
             builder: (context, state) => const SuratSubmitScreen(),
+          ),
+          GoRoute(
+            path: RoutePaths.leaveLateArrival,
+            name: RouteNames.leaveLateArrival,
+            builder: (context, state) => const LateArrivalScreen(),
+            routes: [
+              GoRoute(
+                path: RoutePaths.leaveLateArrivalSubmit,
+                name: RouteNames.leaveLateArrivalSubmit,
+                builder: (context, state) => const LateArrivalSubmitScreen(),
+              ),
+              GoRoute(
+                path: RoutePaths.leaveLateArrivalDetail,
+                name: RouteNames.leaveLateArrivalDetail,
+                builder: (context, state) => LateArrivalDetailScreen(
+                  notice: switch (state.extra) {
+                    final LateArrivalNoticeModel notice => notice,
+                    _ => null,
+                  },
+                ),
+              ),
+            ],
           ),
         ],
       ),

@@ -166,6 +166,8 @@ _pumpHome(
       authProvider.overrideWith(() => auth),
       attendanceDashboardProvider.overrideWith(() => dashboard),
       pendingAttendanceCountProvider.overrideWith((ref) => pending),
+      // No rejection notice: Home's dialog is tested on its own.
+      unseenRejectedAttendancesProvider.overrideWithValue(const []),
       if (currentDates != null)
         trustedAttendanceDateProvider.overrideWith((ref) => currentDates)
       else

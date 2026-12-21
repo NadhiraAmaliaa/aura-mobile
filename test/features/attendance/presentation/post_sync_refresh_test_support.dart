@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -96,6 +97,14 @@ class FakeAttendanceBackend implements HttpClientAdapter {
   /// The record POST /attendance/check-in returns.
   Map<String, dynamic>? checkInRecord;
 
+  /// When set, POST /attendance/check-in is refused with this message (HTTP
+  /// 422), as the backend refuses a capture that breaks a business rule.
+  String? checkInRejection;
+
+  /// When set, POST /attendance/check-in waits for it before answering, as a
+  /// slow network does.
+  Completer<void>? checkInGate;
+
   /// The record POST /attendance/check-out returns.
   Map<String, dynamic>? checkOutRecord;
 
@@ -124,6 +133,10 @@ class FakeAttendanceBackend implements HttpClientAdapter {
         return _json({'data': reply});
       case 'POST /attendance/check-in':
         postedEvents.add(Map<String, dynamic>.from(options.data as Map));
+        await checkInGate?.future;
+        if (checkInRejection case final message?) {
+          return _json({'message': message}, status: 422);
+        }
         return _json({'message': 'Check In berhasil.', 'data': checkInRecord});
       case 'POST /attendance/check-out':
         postedEvents.add(Map<String, dynamic>.from(options.data as Map));
@@ -138,13 +151,14 @@ class FakeAttendanceBackend implements HttpClientAdapter {
   @override
   void close({bool force = false}) {}
 
-  static ResponseBody _json(Object body) => ResponseBody.fromString(
-    jsonEncode(body),
-    200,
-    headers: {
-      Headers.contentTypeHeader: [Headers.jsonContentType],
-    },
-  );
+  static ResponseBody _json(Object body, {int status = 200}) =>
+      ResponseBody.fromString(
+        jsonEncode(body),
+        status,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
 }
 
 /// A bare Dio wired to [backend]. The production auth and trusted-time
@@ -255,6 +269,23 @@ class MemoryAttendanceQueueStore implements AttendanceQueueStore {
           row.status == QueuedEventStatus.synced &&
           row.createdAt.isBefore(cutoff),
     );
+  }
+
+  @override
+  Future<void> markRejectionsSeen(
+    int userId,
+    List<String> clientEventIds,
+    DateTime seenAt,
+  ) async {
+    for (final id in clientEventIds) {
+      final row = _rows[id];
+      if (row != null &&
+          row.userId == userId &&
+          row.status == QueuedEventStatus.rejected &&
+          row.rejectionSeenAt == null) {
+        _rows[id] = row.copyWith(rejectionSeenAt: seenAt);
+      }
+    }
   }
 }
 

@@ -71,7 +71,7 @@ final class AttendanceQueueControllerProvider
 }
 
 String _$attendanceQueueControllerHash() =>
-    r'3a0f7aed820c2b92f64cffc74e983f30c9d5450c';
+    r'fd0efabb5c704a666e494bbc1721bafc81800a61';
 
 /// Owns the offline attendance queue for the UI.
 ///
@@ -158,6 +158,65 @@ final class PendingAttendanceCountProvider
 
 String _$pendingAttendanceCountHash() =>
     r'b3b7f255bdfde07be8f87de2dcbf7d48dffb72f2';
+
+/// The captures the server rejected whose notice the user has not read yet,
+/// oldest capture first. Drives the "Absensi Tidak Tercatat" dialog; empty
+/// when there is none (or the queue is not loaded).
+
+@ProviderFor(unseenRejectedAttendances)
+final unseenRejectedAttendancesProvider = UnseenRejectedAttendancesProvider._();
+
+/// The captures the server rejected whose notice the user has not read yet,
+/// oldest capture first. Drives the "Absensi Tidak Tercatat" dialog; empty
+/// when there is none (or the queue is not loaded).
+
+final class UnseenRejectedAttendancesProvider
+    extends
+        $FunctionalProvider<
+          List<AttendanceQueueEntry>,
+          List<AttendanceQueueEntry>,
+          List<AttendanceQueueEntry>
+        >
+    with $Provider<List<AttendanceQueueEntry>> {
+  /// The captures the server rejected whose notice the user has not read yet,
+  /// oldest capture first. Drives the "Absensi Tidak Tercatat" dialog; empty
+  /// when there is none (or the queue is not loaded).
+  UnseenRejectedAttendancesProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'unseenRejectedAttendancesProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$unseenRejectedAttendancesHash();
+
+  @$internal
+  @override
+  $ProviderElement<List<AttendanceQueueEntry>> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  List<AttendanceQueueEntry> create(Ref ref) {
+    return unseenRejectedAttendances(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(List<AttendanceQueueEntry> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<List<AttendanceQueueEntry>>(value),
+    );
+  }
+}
+
+String _$unseenRejectedAttendancesHash() =>
+    r'edecd5e4cbe14765acbe8d2501251c5a4cbaf20b';
 
 /// Today's still-pending check-in / check-out actions, derived from the local
 /// queue. Lets the presence screen reflect an offline capture immediately (so a

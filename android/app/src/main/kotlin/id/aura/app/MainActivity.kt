@@ -127,6 +127,9 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Reads picked attachments without loading them into memory; see
+        // AttachmentPickerPlugin and lib/core/files/attachment_file_selector.dart.
+        flutterEngine.plugins.add(AttachmentPickerPlugin())
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {

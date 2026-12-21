@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:aura_mobile/core/location/location_providers.dart';
 import 'package:aura_mobile/core/location/location_result.dart';
 import 'package:aura_mobile/core/location/location_service.dart';
@@ -24,6 +26,29 @@ class _FakeLocationService implements LocationService {
     Duration settle = const Duration(seconds: 2),
     Duration hardCap = const Duration(seconds: 7),
   }) async => result;
+
+  @override
+  Future<bool> openAppSettings() async => true;
+
+  @override
+  Future<bool> openLocationSettings() async => true;
+}
+
+/// GPS that keeps searching until the test completes [fix].
+class _SearchingGps implements LocationService {
+  final fix = Completer<LocationResult>();
+
+  @override
+  Future<LocationResult> getCurrentPosition() => fix.future;
+
+  @override
+  Future<LocationResult> getBestPosition({
+    Duration warmUp = const Duration(seconds: 3),
+    double acceptableAccuracy = 20,
+    double moderateAccuracy = 50,
+    Duration settle = const Duration(seconds: 2),
+    Duration hardCap = const Duration(seconds: 7),
+  }) => fix.future;
 
   @override
   Future<bool> openAppSettings() async => true;
@@ -164,6 +189,43 @@ void main() {
 
       expect(acquired, isNotNull);
       expect(container.read(currentLocationProvider), isA<LocationReady>());
+    });
+
+    group('left while GPS is still searching', () {
+      for (final (name, result) in [
+        (
+          'a fix',
+          const LocationSuccess(
+            GeoPosition(latitude: 3.5952, longitude: 98.6722, accuracy: 5),
+          ),
+        ),
+        (
+          'a failure',
+          const LocationFailure(LocationFailureKind.timeout, 'waktu habis'),
+        ),
+      ]) {
+        test('$name that comes too late is dropped without an error', () async {
+          final gps = _SearchingGps();
+          final container = ProviderContainer.test(
+            overrides: [locationServiceProvider.overrideWithValue(gps)],
+          );
+          // The page: the only thing that keeps the provider alive.
+          final page = container.listen(currentLocationProvider, (_, _) {});
+          final notifier = container.read(currentLocationProvider.notifier);
+          final fetch = notifier.fetch();
+          final acquire = notifier.acquireFresh();
+
+          page.close();
+          await container.pump();
+          gps.fix.complete(result);
+
+          await expectLater(fetch, completes);
+          // No position, so nothing can be submitted with it.
+          await expectLater(acquire, completion(isNull));
+          // Opening the page again starts over.
+          expect(container.read(currentLocationProvider), isA<LocationIdle>());
+        });
+      }
     });
   });
 }

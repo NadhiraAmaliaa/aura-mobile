@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:aura_mobile/core/device/trusted_time_providers.dart';
+import 'package:aura_mobile/core/device/trusted_time_service.dart';
 import 'package:aura_mobile/core/location/location_result.dart';
 import 'package:aura_mobile/features/attendance/data/local/attendance_queue_entry.dart';
 import 'package:aura_mobile/features/attendance/data/models/attendance_models.dart';
@@ -16,6 +18,7 @@ import 'package:aura_mobile/features/attendance/presentation/providers/trusted_a
 import 'package:aura_mobile/features/attendance/presentation/providers/trusted_time_status_notifier.dart';
 import 'package:aura_mobile/features/attendance/presentation/screens/attendance_presence_screen.dart';
 import 'package:aura_mobile/features/attendance/presentation/widgets/attendance_map.dart';
+import 'package:aura_mobile/features/late_arrival/data/models/late_arrival_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -49,6 +52,32 @@ const _todayEmpty = AttendanceTodayModel(
   isWorkingDay: true,
   workHours: WorkHoursModel(start: '08:00', end: '17:00'),
 );
+
+/// The same Monday with an Izin Datang Terlambat notice sent at 07:41.
+const _todayLateArrival = AttendanceTodayModel(
+  date: '2026-07-20',
+  isWorkingDay: true,
+  workHours: WorkHoursModel(start: '08:00', end: '17:00'),
+  lateArrivalNotice: LateArrivalNoticeModel(
+    id: 5,
+    date: '2026-07-20',
+    reason: 'Ban motor bocor di jalan.',
+    submittedAt: '2026-07-20T07:41:26+07:00',
+  ),
+);
+
+/// Trusted time fixed at [at].
+class _FixedTrustedTime implements TrustedTimeService {
+  _FixedTrustedTime(this.at);
+
+  final DateTime at;
+
+  @override
+  Future<DateTime> now() async => at;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
 
 const _summary = MonthlySummaryModel(
   month: '2026-07',
@@ -169,6 +198,7 @@ Future<void> _pumpScreen(
   bool trustedTimeReady = true,
   CurrentLocation Function() location = _Location.new,
   bool routed = false,
+  DateTime? trustedNow,
 }) async {
   // Tall enough that the lazy ListView builds every section.
   tester.view.physicalSize = Size(width, 2000);
@@ -189,6 +219,10 @@ Future<void> _pumpScreen(
       ),
       attendanceQueueControllerProvider.overrideWith(_Queue.new),
       attendanceLocationsProvider.overrideWith(_Offices.new),
+      if (trustedNow != null)
+        trustedTimeServiceProvider.overrideWith(
+          (ref) async => _FixedTrustedTime(trustedNow),
+        ),
     ],
   );
   addTearDown(container.dispose);
@@ -632,6 +666,86 @@ void main() {
       },
       variant: fuchsia,
     );
+  });
+
+  group('Izin Datang Terlambat lock notice', () {
+    const title = 'Izin Datang Terlambat aktif';
+
+    testWidgets('sits right above the actions, which stay as they are', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        today: _todayLateArrival,
+        trustedNow: DateTime(2026, 7, 20, 7, 45),
+      );
+      await tester.pump();
+      await _capturePreview(tester, 'presensi-idt');
+
+      expect(find.text(title), findsOneWidget);
+      expect(
+        find.text('Check In hanya dapat dilakukan setelah pukul 08:00.'),
+        findsOneWidget,
+      );
+      final notice = tester.getRect(
+        find
+            .ancestor(of: find.text(title), matching: find.byType(DecoratedBox))
+            .first,
+      );
+      expect(
+        notice.bottom,
+        lessThan(tester.getRect(find.text('Check In')).top),
+      );
+      expect(
+        notice.top,
+        greaterThan(tester.getRect(find.text('Koordinat Anda')).bottom),
+      );
+      // Informational only: a capture during the lock gets the rule's dialog.
+      expect(action(tester, 0).onPressed, isNotNull);
+      expect(action(tester, 1).onPressed, isNotNull);
+    }, variant: fuchsia);
+
+    testWidgets('not shown without a notice or after the start', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        today: _todayEmpty,
+        trustedNow: DateTime(2026, 7, 20, 7, 45),
+      );
+      await tester.pump();
+      expect(find.text(title), findsNothing);
+    }, variant: fuchsia);
+
+    testWidgets('not shown once the start has passed', (tester) async {
+      await _pumpScreen(
+        tester,
+        today: _todayLateArrival,
+        trustedNow: DateTime(2026, 7, 20, 8, 0, 1),
+      );
+      await tester.pump();
+      expect(find.text(title), findsNothing);
+    }, variant: fuchsia);
+
+    for (final width in [320.0, 360.0, 393.0, 430.0]) {
+      for (final textScale in [1.0, 1.3, 2.0]) {
+        testWidgets('fits ${width}dp, x$textScale', (tester) async {
+          await _pumpScreen(
+            tester,
+            width: width,
+            textScale: textScale,
+            today: _todayLateArrival,
+            trustedNow: DateTime(2026, 7, 20, 7, 45),
+          );
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+          expect(find.text(title), findsOneWidget);
+          final checkIn = tester.getRect(find.byType(FilledButton).at(0));
+          final checkOut = tester.getRect(find.byType(FilledButton).at(1));
+          expect(checkIn.top, checkOut.top);
+        }, variant: fuchsia);
+      }
+    }
   });
 
   group('responsive layout', () {

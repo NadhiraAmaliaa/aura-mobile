@@ -71,8 +71,9 @@ Size _textSize(
 ///
 /// The submission card ("Pengajuan Izin / Sakit") leads, followed by the two
 /// read destinations (pending list and history), the isolated "Surat Pulang
-/// Cepat" letter utility and a static reminder. Every card only pushes its
-/// existing route; the page holds no state of its own.
+/// Cepat" letter utility, "Izin Datang Terlambat" below it and a static
+/// reminder. Every card only pushes its route; the page holds no state of its
+/// own.
 class LeaveLandingScreen extends StatelessWidget {
   const LeaveLandingScreen({super.key});
 
@@ -150,6 +151,10 @@ class LeaveLandingScreen extends StatelessWidget {
               const SizedBox(height: 16),
               _LetterCard(
                 onTap: () => context.pushNamed(RouteNames.leaveSurat),
+              ),
+              const SizedBox(height: 16),
+              _LateArrivalCard(
+                onTap: () => context.pushNamed(RouteNames.leaveLateArrival),
               ),
               const SizedBox(height: 16),
               const _NoteCard(),
@@ -747,6 +752,45 @@ class _LetterCard extends StatelessWidget {
             Expanded(child: Text(_title, style: _cardTitleStyle)),
             SizedBox(width: 6),
             Icon(Icons.chevron_right_rounded, size: 28, color: _navy),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Izin Datang Terlambat": the Surat Pulang Cepat card's size and layout in
+/// the amber of the IDT pages, with an amber accent in its corner.
+class _LateArrivalCard extends StatelessWidget {
+  const _LateArrivalCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  static const _title = 'Izin Datang Terlambat';
+  static const _amber = Color(0xFF97610B);
+
+  @override
+  Widget build(BuildContext context) {
+    return _CardSurface(
+      label: _title,
+      onTap: onTap,
+      accent: _amber,
+      color: Colors.white,
+      wave: const _WavePainter(color: Color(0xFFFFE8B8), rising: true),
+      child: const Padding(
+        padding: EdgeInsets.fromLTRB(14, 14, 10, 14),
+        child: Row(
+          children: [
+            _IconBadge(
+              icon: Icons.more_time_rounded,
+              tint: Color(0xFFFFEBC4),
+              color: _amber,
+              size: 48,
+            ),
+            _CardDivider(color: Color(0xFFE1E6EE)),
+            Expanded(child: Text(_title, style: _cardTitleStyle)),
+            SizedBox(width: 6),
+            Icon(Icons.chevron_right_rounded, size: 28, color: _amber),
           ],
         ),
       ),

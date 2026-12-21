@@ -843,7 +843,7 @@ as String,
 /// @nodoc
 mixin _$AttendanceTodayModel {
 
- String get date;@JsonKey(name: 'is_working_day') bool get isWorkingDay;@JsonKey(name: 'work_hours') WorkHoursModel get workHours; AttendanceModel? get attendance; TodayLeaveModel? get leave;
+ String get date;@JsonKey(name: 'is_working_day') bool get isWorkingDay;@JsonKey(name: 'work_hours') WorkHoursModel get workHours; AttendanceModel? get attendance; TodayLeaveModel? get leave;@JsonKey(name: 'late_arrival_notice') LateArrivalNoticeModel? get lateArrivalNotice;
 /// Create a copy of AttendanceTodayModel
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -856,16 +856,16 @@ $AttendanceTodayModelCopyWith<AttendanceTodayModel> get copyWith => _$Attendance
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AttendanceTodayModel&&(identical(other.date, date) || other.date == date)&&(identical(other.isWorkingDay, isWorkingDay) || other.isWorkingDay == isWorkingDay)&&(identical(other.workHours, workHours) || other.workHours == workHours)&&(identical(other.attendance, attendance) || other.attendance == attendance)&&(identical(other.leave, leave) || other.leave == leave));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AttendanceTodayModel&&(identical(other.date, date) || other.date == date)&&(identical(other.isWorkingDay, isWorkingDay) || other.isWorkingDay == isWorkingDay)&&(identical(other.workHours, workHours) || other.workHours == workHours)&&(identical(other.attendance, attendance) || other.attendance == attendance)&&(identical(other.leave, leave) || other.leave == leave)&&(identical(other.lateArrivalNotice, lateArrivalNotice) || other.lateArrivalNotice == lateArrivalNotice));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,date,isWorkingDay,workHours,attendance,leave);
+int get hashCode => Object.hash(runtimeType,date,isWorkingDay,workHours,attendance,leave,lateArrivalNotice);
 
 @override
 String toString() {
-  return 'AttendanceTodayModel(date: $date, isWorkingDay: $isWorkingDay, workHours: $workHours, attendance: $attendance, leave: $leave)';
+  return 'AttendanceTodayModel(date: $date, isWorkingDay: $isWorkingDay, workHours: $workHours, attendance: $attendance, leave: $leave, lateArrivalNotice: $lateArrivalNotice)';
 }
 
 
@@ -876,11 +876,11 @@ abstract mixin class $AttendanceTodayModelCopyWith<$Res>  {
   factory $AttendanceTodayModelCopyWith(AttendanceTodayModel value, $Res Function(AttendanceTodayModel) _then) = _$AttendanceTodayModelCopyWithImpl;
 @useResult
 $Res call({
- String date,@JsonKey(name: 'is_working_day') bool isWorkingDay,@JsonKey(name: 'work_hours') WorkHoursModel workHours, AttendanceModel? attendance, TodayLeaveModel? leave
+ String date,@JsonKey(name: 'is_working_day') bool isWorkingDay,@JsonKey(name: 'work_hours') WorkHoursModel workHours, AttendanceModel? attendance, TodayLeaveModel? leave,@JsonKey(name: 'late_arrival_notice') LateArrivalNoticeModel? lateArrivalNotice
 });
 
 
-$WorkHoursModelCopyWith<$Res> get workHours;$AttendanceModelCopyWith<$Res>? get attendance;$TodayLeaveModelCopyWith<$Res>? get leave;
+$WorkHoursModelCopyWith<$Res> get workHours;$AttendanceModelCopyWith<$Res>? get attendance;$TodayLeaveModelCopyWith<$Res>? get leave;$LateArrivalNoticeModelCopyWith<$Res>? get lateArrivalNotice;
 
 }
 /// @nodoc
@@ -893,14 +893,15 @@ class _$AttendanceTodayModelCopyWithImpl<$Res>
 
 /// Create a copy of AttendanceTodayModel
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? date = null,Object? isWorkingDay = null,Object? workHours = null,Object? attendance = freezed,Object? leave = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? date = null,Object? isWorkingDay = null,Object? workHours = null,Object? attendance = freezed,Object? leave = freezed,Object? lateArrivalNotice = freezed,}) {
   return _then(_self.copyWith(
 date: null == date ? _self.date : date // ignore: cast_nullable_to_non_nullable
 as String,isWorkingDay: null == isWorkingDay ? _self.isWorkingDay : isWorkingDay // ignore: cast_nullable_to_non_nullable
 as bool,workHours: null == workHours ? _self.workHours : workHours // ignore: cast_nullable_to_non_nullable
 as WorkHoursModel,attendance: freezed == attendance ? _self.attendance : attendance // ignore: cast_nullable_to_non_nullable
 as AttendanceModel?,leave: freezed == leave ? _self.leave : leave // ignore: cast_nullable_to_non_nullable
-as TodayLeaveModel?,
+as TodayLeaveModel?,lateArrivalNotice: freezed == lateArrivalNotice ? _self.lateArrivalNotice : lateArrivalNotice // ignore: cast_nullable_to_non_nullable
+as LateArrivalNoticeModel?,
   ));
 }
 /// Create a copy of AttendanceTodayModel
@@ -935,6 +936,18 @@ $TodayLeaveModelCopyWith<$Res>? get leave {
 
   return $TodayLeaveModelCopyWith<$Res>(_self.leave!, (value) {
     return _then(_self.copyWith(leave: value));
+  });
+}/// Create a copy of AttendanceTodayModel
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$LateArrivalNoticeModelCopyWith<$Res>? get lateArrivalNotice {
+    if (_self.lateArrivalNotice == null) {
+    return null;
+  }
+
+  return $LateArrivalNoticeModelCopyWith<$Res>(_self.lateArrivalNotice!, (value) {
+    return _then(_self.copyWith(lateArrivalNotice: value));
   });
 }
 }
@@ -1018,10 +1031,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String date, @JsonKey(name: 'is_working_day')  bool isWorkingDay, @JsonKey(name: 'work_hours')  WorkHoursModel workHours,  AttendanceModel? attendance,  TodayLeaveModel? leave)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String date, @JsonKey(name: 'is_working_day')  bool isWorkingDay, @JsonKey(name: 'work_hours')  WorkHoursModel workHours,  AttendanceModel? attendance,  TodayLeaveModel? leave, @JsonKey(name: 'late_arrival_notice')  LateArrivalNoticeModel? lateArrivalNotice)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AttendanceTodayModel() when $default != null:
-return $default(_that.date,_that.isWorkingDay,_that.workHours,_that.attendance,_that.leave);case _:
+return $default(_that.date,_that.isWorkingDay,_that.workHours,_that.attendance,_that.leave,_that.lateArrivalNotice);case _:
   return orElse();
 
 }
@@ -1039,10 +1052,10 @@ return $default(_that.date,_that.isWorkingDay,_that.workHours,_that.attendance,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String date, @JsonKey(name: 'is_working_day')  bool isWorkingDay, @JsonKey(name: 'work_hours')  WorkHoursModel workHours,  AttendanceModel? attendance,  TodayLeaveModel? leave)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String date, @JsonKey(name: 'is_working_day')  bool isWorkingDay, @JsonKey(name: 'work_hours')  WorkHoursModel workHours,  AttendanceModel? attendance,  TodayLeaveModel? leave, @JsonKey(name: 'late_arrival_notice')  LateArrivalNoticeModel? lateArrivalNotice)  $default,) {final _that = this;
 switch (_that) {
 case _AttendanceTodayModel():
-return $default(_that.date,_that.isWorkingDay,_that.workHours,_that.attendance,_that.leave);case _:
+return $default(_that.date,_that.isWorkingDay,_that.workHours,_that.attendance,_that.leave,_that.lateArrivalNotice);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1059,10 +1072,10 @@ return $default(_that.date,_that.isWorkingDay,_that.workHours,_that.attendance,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String date, @JsonKey(name: 'is_working_day')  bool isWorkingDay, @JsonKey(name: 'work_hours')  WorkHoursModel workHours,  AttendanceModel? attendance,  TodayLeaveModel? leave)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String date, @JsonKey(name: 'is_working_day')  bool isWorkingDay, @JsonKey(name: 'work_hours')  WorkHoursModel workHours,  AttendanceModel? attendance,  TodayLeaveModel? leave, @JsonKey(name: 'late_arrival_notice')  LateArrivalNoticeModel? lateArrivalNotice)?  $default,) {final _that = this;
 switch (_that) {
 case _AttendanceTodayModel() when $default != null:
-return $default(_that.date,_that.isWorkingDay,_that.workHours,_that.attendance,_that.leave);case _:
+return $default(_that.date,_that.isWorkingDay,_that.workHours,_that.attendance,_that.leave,_that.lateArrivalNotice);case _:
   return null;
 
 }
@@ -1074,7 +1087,7 @@ return $default(_that.date,_that.isWorkingDay,_that.workHours,_that.attendance,_
 @JsonSerializable()
 
 class _AttendanceTodayModel implements AttendanceTodayModel {
-  const _AttendanceTodayModel({required this.date, @JsonKey(name: 'is_working_day') required this.isWorkingDay, @JsonKey(name: 'work_hours') required this.workHours, this.attendance, this.leave});
+  const _AttendanceTodayModel({required this.date, @JsonKey(name: 'is_working_day') required this.isWorkingDay, @JsonKey(name: 'work_hours') required this.workHours, this.attendance, this.leave, @JsonKey(name: 'late_arrival_notice') this.lateArrivalNotice});
   factory _AttendanceTodayModel.fromJson(Map<String, dynamic> json) => _$AttendanceTodayModelFromJson(json);
 
 @override final  String date;
@@ -1082,6 +1095,7 @@ class _AttendanceTodayModel implements AttendanceTodayModel {
 @override@JsonKey(name: 'work_hours') final  WorkHoursModel workHours;
 @override final  AttendanceModel? attendance;
 @override final  TodayLeaveModel? leave;
+@override@JsonKey(name: 'late_arrival_notice') final  LateArrivalNoticeModel? lateArrivalNotice;
 
 /// Create a copy of AttendanceTodayModel
 /// with the given fields replaced by the non-null parameter values.
@@ -1096,16 +1110,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AttendanceTodayModel&&(identical(other.date, date) || other.date == date)&&(identical(other.isWorkingDay, isWorkingDay) || other.isWorkingDay == isWorkingDay)&&(identical(other.workHours, workHours) || other.workHours == workHours)&&(identical(other.attendance, attendance) || other.attendance == attendance)&&(identical(other.leave, leave) || other.leave == leave));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AttendanceTodayModel&&(identical(other.date, date) || other.date == date)&&(identical(other.isWorkingDay, isWorkingDay) || other.isWorkingDay == isWorkingDay)&&(identical(other.workHours, workHours) || other.workHours == workHours)&&(identical(other.attendance, attendance) || other.attendance == attendance)&&(identical(other.leave, leave) || other.leave == leave)&&(identical(other.lateArrivalNotice, lateArrivalNotice) || other.lateArrivalNotice == lateArrivalNotice));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,date,isWorkingDay,workHours,attendance,leave);
+int get hashCode => Object.hash(runtimeType,date,isWorkingDay,workHours,attendance,leave,lateArrivalNotice);
 
 @override
 String toString() {
-  return 'AttendanceTodayModel(date: $date, isWorkingDay: $isWorkingDay, workHours: $workHours, attendance: $attendance, leave: $leave)';
+  return 'AttendanceTodayModel(date: $date, isWorkingDay: $isWorkingDay, workHours: $workHours, attendance: $attendance, leave: $leave, lateArrivalNotice: $lateArrivalNotice)';
 }
 
 
@@ -1116,11 +1130,11 @@ abstract mixin class _$AttendanceTodayModelCopyWith<$Res> implements $Attendance
   factory _$AttendanceTodayModelCopyWith(_AttendanceTodayModel value, $Res Function(_AttendanceTodayModel) _then) = __$AttendanceTodayModelCopyWithImpl;
 @override @useResult
 $Res call({
- String date,@JsonKey(name: 'is_working_day') bool isWorkingDay,@JsonKey(name: 'work_hours') WorkHoursModel workHours, AttendanceModel? attendance, TodayLeaveModel? leave
+ String date,@JsonKey(name: 'is_working_day') bool isWorkingDay,@JsonKey(name: 'work_hours') WorkHoursModel workHours, AttendanceModel? attendance, TodayLeaveModel? leave,@JsonKey(name: 'late_arrival_notice') LateArrivalNoticeModel? lateArrivalNotice
 });
 
 
-@override $WorkHoursModelCopyWith<$Res> get workHours;@override $AttendanceModelCopyWith<$Res>? get attendance;@override $TodayLeaveModelCopyWith<$Res>? get leave;
+@override $WorkHoursModelCopyWith<$Res> get workHours;@override $AttendanceModelCopyWith<$Res>? get attendance;@override $TodayLeaveModelCopyWith<$Res>? get leave;@override $LateArrivalNoticeModelCopyWith<$Res>? get lateArrivalNotice;
 
 }
 /// @nodoc
@@ -1133,14 +1147,15 @@ class __$AttendanceTodayModelCopyWithImpl<$Res>
 
 /// Create a copy of AttendanceTodayModel
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? date = null,Object? isWorkingDay = null,Object? workHours = null,Object? attendance = freezed,Object? leave = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? date = null,Object? isWorkingDay = null,Object? workHours = null,Object? attendance = freezed,Object? leave = freezed,Object? lateArrivalNotice = freezed,}) {
   return _then(_AttendanceTodayModel(
 date: null == date ? _self.date : date // ignore: cast_nullable_to_non_nullable
 as String,isWorkingDay: null == isWorkingDay ? _self.isWorkingDay : isWorkingDay // ignore: cast_nullable_to_non_nullable
 as bool,workHours: null == workHours ? _self.workHours : workHours // ignore: cast_nullable_to_non_nullable
 as WorkHoursModel,attendance: freezed == attendance ? _self.attendance : attendance // ignore: cast_nullable_to_non_nullable
 as AttendanceModel?,leave: freezed == leave ? _self.leave : leave // ignore: cast_nullable_to_non_nullable
-as TodayLeaveModel?,
+as TodayLeaveModel?,lateArrivalNotice: freezed == lateArrivalNotice ? _self.lateArrivalNotice : lateArrivalNotice // ignore: cast_nullable_to_non_nullable
+as LateArrivalNoticeModel?,
   ));
 }
 
@@ -1176,6 +1191,18 @@ $TodayLeaveModelCopyWith<$Res>? get leave {
 
   return $TodayLeaveModelCopyWith<$Res>(_self.leave!, (value) {
     return _then(_self.copyWith(leave: value));
+  });
+}/// Create a copy of AttendanceTodayModel
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$LateArrivalNoticeModelCopyWith<$Res>? get lateArrivalNotice {
+    if (_self.lateArrivalNotice == null) {
+    return null;
+  }
+
+  return $LateArrivalNoticeModelCopyWith<$Res>(_self.lateArrivalNotice!, (value) {
+    return _then(_self.copyWith(lateArrivalNotice: value));
   });
 }
 }

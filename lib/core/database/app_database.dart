@@ -13,7 +13,7 @@ import 'package:sqflite/sqflite.dart';
 /// an in-memory database via `sqflite_common_ffi`; production uses the default
 /// platform factory and the app's databases directory.
 const _databaseName = 'aura_mobile.db';
-const _databaseVersion = 6;
+const _databaseVersion = 7;
 
 /// Queued attendance events awaiting (or done with) sync.
 const attendanceQueueTable = 'attendance_queue';
@@ -82,7 +82,8 @@ Future<void> _onCreate(Database db, int version) async {
       attempts          INTEGER NOT NULL DEFAULT 0,
       last_error        TEXT,
       created_at        TEXT NOT NULL,
-      synced_at         TEXT
+      synced_at         TEXT,
+      rejection_seen_at TEXT
     )
   ''');
 
@@ -154,6 +155,22 @@ Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
   }
   if (oldVersion < 6) {
     await _createTrustedTimeAnchorTable(db);
+  }
+  if (oldVersion < 7) {
+    // When the user read the notice of a capture the server rejected. Only
+    // this column is added; every queued row keeps all of its data.
+    await db.execute(
+      'ALTER TABLE $attendanceQueueTable ADD COLUMN rejection_seen_at TEXT',
+    );
+    // Rejections from before this version were never noticed this way, and
+    // some were already shown when they happened: count them all as read, so
+    // none is announced a second time.
+    await db.update(
+      attendanceQueueTable,
+      {'rejection_seen_at': DateTime.now().toIso8601String()},
+      where: 'status = ?',
+      whereArgs: ['rejected'],
+    );
   }
 }
 

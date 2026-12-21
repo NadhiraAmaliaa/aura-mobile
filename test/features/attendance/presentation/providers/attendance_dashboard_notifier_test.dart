@@ -9,6 +9,7 @@ import 'package:aura_mobile/features/attendance/data/models/attendance_models.da
 import 'package:aura_mobile/features/attendance/domain/repositories/attendance_repository.dart';
 import 'package:aura_mobile/features/attendance/presentation/providers/attendance_dashboard_notifier.dart';
 import 'package:aura_mobile/features/auth/presentation/providers/current_user_provider.dart';
+import 'package:aura_mobile/features/late_arrival/data/models/late_arrival_models.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -241,6 +242,145 @@ void main() {
         container.read(attendanceDashboardProvider.future),
         throwsA(isA<NetworkException>()),
       );
+    });
+  });
+
+  // A notice can never be cancelled, so a same-day payload without it was
+  // fetched before the submission (a load already in flight).
+  group('AttendanceDashboardNotifier keeps a known Izin Datang Terlambat', () {
+    const notice = LateArrivalNoticeModel(
+      id: 9,
+      date: '2026-07-12',
+      reason: 'Ban motor bocor di jalan.',
+      submittedAt: '2026-07-12T07:40:00+07:00',
+    );
+
+    AttendanceDashboardModel withNotice(
+      AttendanceDashboardModel dashboard,
+      LateArrivalNoticeModel? value,
+    ) => dashboard.copyWith(
+      today: dashboard.today.copyWith(lateArrivalNotice: value),
+    );
+
+    test(
+      'a same-day payload without the notice keeps the cached one',
+      () async {
+        final cache = _FakeDashboardCache(withNotice(_dashboard, notice));
+        final container = _container(
+          connected: true,
+          repository: _FakeAttendanceRepository(const Success(_dashboard)),
+          cache: cache,
+        );
+
+        final data = await container.read(attendanceDashboardProvider.future);
+
+        expect(data.today.lateArrivalNotice, notice);
+        expect((await cache.read(7))!.today.lateArrivalNotice, notice);
+        // Everything else is the fresh payload.
+        expect(withNotice(data, null), _dashboard);
+      },
+    );
+
+    test('a notice cached for another day is not carried over', () async {
+      final yesterday = _dashboard.copyWith(
+        today: _dashboard.today.copyWith(date: '2026-07-11'),
+      );
+      final cache = _FakeDashboardCache(withNotice(yesterday, notice));
+      final container = _container(
+        connected: true,
+        repository: _FakeAttendanceRepository(const Success(_dashboard)),
+        cache: cache,
+      );
+
+      final data = await container.read(attendanceDashboardProvider.future);
+
+      expect(data, _dashboard);
+      expect((await cache.read(7))!.today.lateArrivalNotice, isNull);
+    });
+
+    test("the server's own notice is used as sent", () async {
+      const fresh = LateArrivalNoticeModel(
+        id: 10,
+        date: '2026-07-12',
+        reason: 'Alasan dari server.',
+        submittedAt: '2026-07-12T07:41:00+07:00',
+      );
+      final cache = _FakeDashboardCache(withNotice(_dashboard, notice));
+      final container = _container(
+        connected: true,
+        repository: _FakeAttendanceRepository(
+          Success(withNotice(_dashboard, fresh)),
+        ),
+        cache: cache,
+      );
+
+      final data = await container.read(attendanceDashboardProvider.future);
+
+      expect(data.today.lateArrivalNotice, fresh);
+    });
+
+    test('without any notice the payload is cached unchanged', () async {
+      final cache = _FakeDashboardCache(_dashboard);
+      final container = _container(
+        connected: true,
+        repository: _FakeAttendanceRepository(const Success(_dashboard)),
+        cache: cache,
+      );
+
+      expect(
+        await container.read(attendanceDashboardProvider.future),
+        _dashboard,
+      );
+      expect(await cache.read(7), _dashboard);
+    });
+
+    test('a provisional notice is never kept against the server', () async {
+      // Sent while offline and unconfirmed; the server holds no notice.
+      final provisional = notice.copyWith(id: 0, unconfirmed: true);
+      final cache = _FakeDashboardCache(withNotice(_dashboard, provisional));
+      final container = _container(
+        connected: true,
+        repository: _FakeAttendanceRepository(const Success(_dashboard)),
+        cache: cache,
+      );
+
+      final data = await container.read(attendanceDashboardProvider.future);
+
+      expect(data.today.lateArrivalNotice, isNull);
+      expect((await cache.read(7))!.today.lateArrivalNotice, isNull);
+    });
+
+    test("the server's confirmed notice replaces a provisional one", () async {
+      final provisional = notice.copyWith(id: 0, unconfirmed: true);
+      final cache = _FakeDashboardCache(withNotice(_dashboard, provisional));
+      final container = _container(
+        connected: true,
+        repository: _FakeAttendanceRepository(
+          Success(withNotice(_dashboard, notice)),
+        ),
+        cache: cache,
+      );
+
+      final data = await container.read(attendanceDashboardProvider.future);
+
+      expect(data.today.lateArrivalNotice, notice);
+      expect((await cache.read(7))!.today.lateArrivalNotice, notice);
+    });
+
+    test('offline, the cached provisional notice is served as is', () async {
+      final provisional = notice.copyWith(id: 0, unconfirmed: true);
+      final cache = _FakeDashboardCache(withNotice(_dashboard, provisional));
+      final repository = _FakeAttendanceRepository(const Success(_dashboard));
+      final container = _container(
+        connected: false,
+        repository: repository,
+        cache: cache,
+      );
+
+      final data = await container.read(attendanceDashboardProvider.future);
+
+      expect(data.today.lateArrivalNotice, provisional);
+      expect(repository.dashboardCalls, 0);
     });
   });
 }

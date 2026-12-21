@@ -35,6 +35,11 @@ part 'attendance_queue_controller.g.dart';
 class AttendanceQueueController extends _$AttendanceQueueController {
   static const _uuid = Uuid();
 
+  /// Rejection notices read in this session, by client event id, with when.
+  /// Laid over every reload of the queue, so a reload that read the store
+  /// just before the read mark was written can never bring a notice back.
+  final _acknowledged = <String, DateTime>{};
+
   @override
   Future<List<AttendanceQueueEntry>> build() async {
     // Flush automatically when the device regains connectivity.
@@ -49,7 +54,7 @@ class AttendanceQueueController extends _$AttendanceQueueController {
     if (userId == null) return const [];
 
     final store = await ref.watch(attendanceQueueStoreProvider.future);
-    return store.allEntries(userId);
+    return _withAcknowledged(await store.allEntries(userId));
   }
 
   /// Builds a queue entry for a captured action, persists it, and attempts an
@@ -161,7 +166,58 @@ class AttendanceQueueController extends _$AttendanceQueueController {
     }
     final store = await ref.read(attendanceQueueStoreProvider.future);
     final entries = await store.allEntries(userId);
-    if (ref.mounted) state = AsyncData(entries);
+    if (ref.mounted) state = AsyncData(_withAcknowledged(entries));
+  }
+
+  /// Records that the user has read the notice of the rejected captures
+  /// [clientEventIds] (the "Mengerti" of the rejection dialog), so it is never
+  /// shown again, also after a restart.
+  ///
+  /// The state is marked read at once, before anything is awaited: the dialog
+  /// closes on the same tap, and must not find the notice still unread. The
+  /// mark is then stored. Should storing fail, the notice is unread again, so
+  /// it is shown again rather than lost. Only the read mark is written: the
+  /// rejection itself is kept.
+  Future<void> acknowledgeRejections(List<String> clientEventIds) async {
+    final userId = ref.read(currentUserIdProvider);
+    if (userId == null || clientEventIds.isEmpty) return;
+
+    final seenAt = DateTime.now();
+    for (final id in clientEventIds) {
+      _acknowledged.putIfAbsent(id, () => seenAt);
+    }
+    final entries = state.asData?.value;
+    if (entries != null) state = AsyncData(_withAcknowledged(entries));
+
+    try {
+      final store = await ref.read(attendanceQueueStoreProvider.future);
+      await store.markRejectionsSeen(userId, clientEventIds, seenAt);
+    } on Object {
+      clientEventIds.forEach(_acknowledged.remove);
+      try {
+        await _refresh();
+      } on Object {
+        // The store is unreadable as well: the notice comes back with the
+        // next reload, as nothing was stored.
+      }
+    }
+  }
+
+  /// [entries] with the rejections read in this session marked as read.
+  List<AttendanceQueueEntry> _withAcknowledged(
+    List<AttendanceQueueEntry> entries,
+  ) {
+    if (_acknowledged.isEmpty) return entries;
+    return [
+      for (final entry in entries)
+        switch (_acknowledged[entry.clientEventId]) {
+          final seenAt?
+              when entry.status == QueuedEventStatus.rejected &&
+                  entry.rejectionSeenAt == null =>
+            entry.copyWith(rejectionSeenAt: seenAt),
+          _ => entry,
+        },
+    ];
   }
 
   /// Throws an [AttendanceRuleException] when a deterministic backend rule would
@@ -196,6 +252,7 @@ class AttendanceQueueController extends _$AttendanceQueueController {
             'Anda sudah melakukan check in hari ini.',
           );
         }
+        _assertNotLockedByLateArrivalNotice(current, now, 'Check In');
         final cutoff = _checkInCutoff(current, workMode, now);
         if (cutoff != null && now.isAfter(cutoff.deadline)) {
           throw AttendanceRuleException(
@@ -209,6 +266,7 @@ class AttendanceQueueController extends _$AttendanceQueueController {
             'Anda harus Check In terlebih dahulu sebelum Check Out.',
           );
         }
+        _assertNotLockedByLateArrivalNotice(current, now, 'Check Out');
         final checkInMoment = _checkInMoment(serverCheckInTime, pending, now);
         if (checkInMoment != null && !now.isAfter(checkInMoment)) {
           throw const AttendanceRuleException(
@@ -238,6 +296,85 @@ class AttendanceQueueController extends _$AttendanceQueueController {
       }
     }
   }
+
+  /// Blocks a capture while today's Izin Datang Terlambat (IDT) lock holds,
+  /// mirroring the backend `AttendanceService::assertNotLockedByLateArrivalNotice`
+  /// so a capture the server would reject never reaches the queue.
+  ///
+  /// The lock holds while [today] (already the snapshot for [now]'s day)
+  /// carries a notice, it is a working day with a start time, and [now] cut to
+  /// whole seconds (as `captured_at` is sent) is not after the Master Absensi
+  /// start. It is the exact complement of the backend late test: 08:00:00 is
+  /// locked and 08:00:01 is allowed (then late, except Dinas). A capture made
+  /// before the notice was submitted, same second included, predates it and is
+  /// never locked, like the backend rule. The work mode plays no part.
+  ///
+  /// A provisional notice (sent, but its outcome unconfirmed for lack of a
+  /// connection) locks the same way, from the moment it was sent: the server
+  /// may already hold it, and a capture it would reject must not be queued.
+  /// Its message says the status is unconfirmed; the next online dashboard
+  /// load confirms or clears it.
+  void _assertNotLockedByLateArrivalNotice(
+    AttendanceTodayModel? today,
+    DateTime now,
+    String action,
+  ) {
+    final notice = today?.lateArrivalNotice;
+    if (today == null || notice == null || !today.isWorkingDay) return;
+
+    final local = now.toLocal();
+    final startLabel = today.workHours.start;
+    final start = _timeOnDay(startLabel, local);
+    if (startLabel == null || start == null) return;
+
+    final capturedSecond = DateTime(
+      local.year,
+      local.month,
+      local.day,
+      local.hour,
+      local.minute,
+      local.second,
+    );
+    if (capturedSecond.isAfter(start)) return;
+
+    final submittedAt = DateTime.tryParse(notice.submittedAt ?? '');
+    if (submittedAt != null &&
+        !capturedSecond.isAfter(_wholeSecond(submittedAt))) {
+      return;
+    }
+
+    final label = startLabel.length >= 5
+        ? startLabel.substring(0, 5)
+        : startLabel;
+    throw AttendanceRuleException(
+      notice.unconfirmed
+          ? 'Status Izin Datang Terlambat Anda belum terkonfirmasi. $action '
+                'dapat dilakukan setelah pukul $label, atau sambungkan ke '
+                'internet untuk memperbarui status.'
+          : 'Anda telah mengajukan Izin Datang Terlambat. $action dapat '
+                'dilakukan setelah pukul $label.',
+    );
+  }
+
+  /// [label] (`HH:mm`, seconds ignored) on [day]'s local date, or `null` when
+  /// it cannot be parsed.
+  DateTime? _timeOnDay(String? label, DateTime day) {
+    if (label == null || label.isEmpty) return null;
+    final parts = label.split(':');
+    if (parts.length < 2) return null;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null) return null;
+    return DateTime(day.year, day.month, day.day, h, m);
+  }
+
+  /// [moment] without its sub-second part.
+  DateTime _wholeSecond(DateTime moment) => moment.subtract(
+    Duration(
+      milliseconds: moment.millisecond,
+      microseconds: moment.microsecond,
+    ),
+  );
 
   /// The check-in deadline for [today]'s work day, mirroring the backend
   /// `Attendance::checkInDeadline`. Returns `null` (no deadline) for Dinas, a
@@ -308,6 +445,26 @@ int pendingAttendanceCount(Ref ref) {
   return entries
       .where((entry) => entry.status == QueuedEventStatus.pending)
       .length;
+}
+
+/// The captures the server rejected whose notice the user has not read yet,
+/// oldest capture first. Drives the "Absensi Tidak Tercatat" dialog; empty
+/// when there is none (or the queue is not loaded).
+@riverpod
+List<AttendanceQueueEntry> unseenRejectedAttendances(Ref ref) {
+  final entries =
+      ref.watch(attendanceQueueControllerProvider).asData?.value ??
+      const <AttendanceQueueEntry>[];
+  DateTime capturedMoment(AttendanceQueueEntry entry) =>
+      DateTime.tryParse(entry.capturedAt) ?? entry.createdAt;
+  return entries
+      .where(
+        (entry) =>
+            entry.status == QueuedEventStatus.rejected &&
+            entry.rejectionSeenAt == null,
+      )
+      .toList()
+    ..sort((a, b) => capturedMoment(a).compareTo(capturedMoment(b)));
 }
 
 /// Today's still-pending check-in / check-out actions, derived from the local

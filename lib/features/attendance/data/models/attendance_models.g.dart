@@ -70,6 +70,11 @@ _AttendanceTodayModel _$AttendanceTodayModelFromJson(
   leave: json['leave'] == null
       ? null
       : TodayLeaveModel.fromJson(json['leave'] as Map<String, dynamic>),
+  lateArrivalNotice: json['late_arrival_notice'] == null
+      ? null
+      : LateArrivalNoticeModel.fromJson(
+          json['late_arrival_notice'] as Map<String, dynamic>,
+        ),
 );
 
 Map<String, dynamic> _$AttendanceTodayModelToJson(
@@ -80,6 +85,7 @@ Map<String, dynamic> _$AttendanceTodayModelToJson(
   'work_hours': instance.workHours,
   'attendance': instance.attendance,
   'leave': instance.leave,
+  'late_arrival_notice': instance.lateArrivalNotice,
 };
 
 _MonthlySummaryModel _$MonthlySummaryModelFromJson(Map<String, dynamic> json) =>

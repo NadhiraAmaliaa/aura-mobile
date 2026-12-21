@@ -12,6 +12,7 @@ import 'package:aura_mobile/features/attendance/data/sync/sync_providers.dart';
 import 'package:aura_mobile/features/attendance/domain/repositories/attendance_repository.dart';
 import 'package:aura_mobile/features/attendance/presentation/providers/attendance_queue_controller.dart';
 import 'package:aura_mobile/features/auth/presentation/providers/current_user_provider.dart';
+import 'package:aura_mobile/features/late_arrival/data/models/late_arrival_models.dart';
 import 'package:aura_mobile/shared/utils/captured_at.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -185,14 +186,17 @@ const _office = AttendanceLocationModel(
 AttendanceTodayModel _today({
   String date = '2026-07-12',
   bool isWorkingDay = true,
+  String? start = '08:00',
   String? end = '17:00',
   String? checkInTime,
   String? checkOutTime,
+  LateArrivalNoticeModel? notice,
 }) {
   return AttendanceTodayModel(
     date: date,
     isWorkingDay: isWorkingDay,
-    workHours: WorkHoursModel(start: '08:00', end: end),
+    workHours: WorkHoursModel(start: start, end: end),
+    lateArrivalNotice: notice,
     attendance: checkInTime == null
         ? null
         : AttendanceModel(
@@ -761,6 +765,315 @@ void main() {
           ),
         );
         expect(syncService.lastEnqueued, isNull);
+      },
+    );
+  });
+
+  // The local mirror of the backend Izin Datang Terlambat lock
+  // (AttendanceService::assertNotLockedByLateArrivalNotice).
+  group('AttendanceQueueController.capture Izin Datang Terlambat lock', () {
+    const lockedCheckIn =
+        'Anda telah mengajukan Izin Datang Terlambat. Check In dapat '
+        'dilakukan setelah pukul 08:00.';
+
+    /// Today's notice, submitted at [at] on the device's own clock (sent with
+    /// the device offset, like the server's ISO-8601 time).
+    LateArrivalNoticeModel notice({DateTime? at}) => LateArrivalNoticeModel(
+      id: 9,
+      date: '2026-07-12',
+      reason: 'Ban motor bocor di jalan.',
+      submittedAt: formatCapturedAt(at ?? DateTime(2026, 7, 12, 7, 30)),
+    );
+
+    Future<({AttendanceQueueController controller, RecordingSyncService sync})>
+    setUpController() async {
+      final syncService = RecordingSyncService();
+      final container = containerFor(automatic: true, syncService: syncService);
+      addTearDown(container.dispose);
+      await container.read(attendanceQueueControllerProvider.future);
+      return (
+        controller: container.read(attendanceQueueControllerProvider.notifier),
+        sync: syncService,
+      );
+    }
+
+    Matcher ruleMessage(String message) => throwsA(
+      isA<AttendanceRuleException>().having(
+        (e) => e.message,
+        'message',
+        message,
+      ),
+    );
+
+    test('locks check-in up to and including the start second', () async {
+      for (final at in [
+        DateTime(2026, 7, 12, 7, 31),
+        DateTime(2026, 7, 12, 7, 59, 59),
+        DateTime(2026, 7, 12, 8),
+        // captured_at is sent per second, so 08:00:00.500 is 08:00:00 to the
+        // server: the app must not open the lock half a second early.
+        DateTime(2026, 7, 12, 8, 0, 0, 500),
+      ]) {
+        final (:controller, :sync) = await setUpController();
+        await expectLater(
+          controller.capture(
+            type: AttendanceEventType.checkIn,
+            workMode: 'wfh',
+            today: _today(notice: notice()),
+            at: at,
+          ),
+          ruleMessage(lockedCheckIn),
+          reason: '$at',
+        );
+        expect(sync.lastEnqueued, isNull, reason: '$at');
+      }
+    });
+
+    test('allows a check-in one second after the start', () async {
+      final (:controller, :sync) = await setUpController();
+      final at = DateTime(2026, 7, 12, 8, 0, 1);
+
+      await controller.capture(
+        type: AttendanceEventType.checkIn,
+        workMode: 'wfh',
+        today: _today(notice: notice()),
+        at: at,
+      );
+
+      expect(sync.lastEnqueued?.type, AttendanceEventType.checkIn);
+      expect(sync.lastEnqueued?.capturedAt, formatCapturedAt(at));
+    });
+
+    test('locks Dinas before the start and allows it after', () async {
+      var (:controller, :sync) = await setUpController();
+      await expectLater(
+        controller.capture(
+          type: AttendanceEventType.checkIn,
+          workMode: 'dinas',
+          today: _today(notice: notice()),
+          at: DateTime(2026, 7, 12, 7, 45),
+        ),
+        ruleMessage(lockedCheckIn),
+      );
+      expect(sync.lastEnqueued, isNull);
+
+      (:controller, :sync) = await setUpController();
+      await controller.capture(
+        type: AttendanceEventType.checkIn,
+        workMode: 'dinas',
+        today: _today(notice: notice()),
+        at: DateTime(2026, 7, 12, 8, 0, 1),
+      );
+      expect(sync.lastEnqueued?.workMode, 'dinas');
+    });
+
+    test('follows the Master Absensi start time', () async {
+      final today = _today(
+        start: '07:30',
+        notice: notice(at: DateTime(2026, 7, 12, 7)),
+      );
+
+      var (:controller, :sync) = await setUpController();
+      await expectLater(
+        controller.capture(
+          type: AttendanceEventType.checkIn,
+          workMode: 'wfh',
+          today: today,
+          at: DateTime(2026, 7, 12, 7, 30),
+        ),
+        ruleMessage(
+          'Anda telah mengajukan Izin Datang Terlambat. Check In dapat '
+          'dilakukan setelah pukul 07:30.',
+        ),
+      );
+
+      (:controller, :sync) = await setUpController();
+      await controller.capture(
+        type: AttendanceEventType.checkIn,
+        workMode: 'wfh',
+        today: today,
+        at: DateTime(2026, 7, 12, 7, 30, 1),
+      );
+      expect(sync.lastEnqueued, isNotNull);
+    });
+
+    test(
+      'never locks a capture made before the notice, same second included',
+      () async {
+        for (final at in [
+          DateTime(2026, 7, 12, 7, 20),
+          DateTime(2026, 7, 12, 7, 30),
+          DateTime(2026, 7, 12, 7, 30, 0, 900),
+        ]) {
+          final (:controller, :sync) = await setUpController();
+          await controller.capture(
+            type: AttendanceEventType.checkIn,
+            workMode: 'wfh',
+            today: _today(notice: notice()),
+            at: at,
+          );
+          expect(sync.lastEnqueued, isNotNull, reason: '$at');
+        }
+
+        final (:controller, :sync) = await setUpController();
+        await expectLater(
+          controller.capture(
+            type: AttendanceEventType.checkIn,
+            workMode: 'wfh',
+            today: _today(notice: notice()),
+            at: DateTime(2026, 7, 12, 7, 30, 1),
+          ),
+          ruleMessage(lockedCheckIn),
+        );
+        expect(sync.lastEnqueued, isNull);
+      },
+    );
+
+    test('a notice without a submission time still locks', () async {
+      final (:controller, :sync) = await setUpController();
+      await expectLater(
+        controller.capture(
+          type: AttendanceEventType.checkIn,
+          workMode: 'wfh',
+          today: _today(
+            notice: const LateArrivalNoticeModel(
+              id: 9,
+              date: '2026-07-12',
+              reason: 'Ban motor bocor di jalan.',
+            ),
+          ),
+          at: DateTime(2026, 7, 12, 7, 45),
+        ),
+        ruleMessage(lockedCheckIn),
+      );
+      expect(sync.lastEnqueued, isNull);
+    });
+
+    test('does not lock a non-working day', () async {
+      final (:controller, :sync) = await setUpController();
+      await controller.capture(
+        type: AttendanceEventType.checkIn,
+        workMode: 'wfh',
+        today: _today(isWorkingDay: false, notice: notice()),
+        at: DateTime(2026, 7, 12, 7, 45),
+      );
+      expect(sync.lastEnqueued, isNotNull);
+    });
+
+    test('ignores a notice in a snapshot of another day', () async {
+      final (:controller, :sync) = await setUpController();
+      await controller.capture(
+        type: AttendanceEventType.checkIn,
+        workMode: 'wfh',
+        today: _today(date: '2026-07-11', notice: notice()),
+        at: DateTime(2026, 7, 12, 7, 45),
+      );
+      expect(sync.lastEnqueued, isNotNull);
+    });
+
+    test('without a notice a check-in before the start is unchanged', () async {
+      final (:controller, :sync) = await setUpController();
+      await controller.capture(
+        type: AttendanceEventType.checkIn,
+        workMode: 'wfh',
+        today: _today(),
+        at: DateTime(2026, 7, 12, 7, 59),
+      );
+      expect(sync.lastEnqueued, isNotNull);
+    });
+
+    test(
+      'reports an existing check-in before the lock, like the server',
+      () async {
+        final (:controller, :sync) = await setUpController();
+        await expectLater(
+          controller.capture(
+            type: AttendanceEventType.checkIn,
+            workMode: 'wfh',
+            today: _today(checkInTime: '07:20', notice: notice()),
+            at: DateTime(2026, 7, 12, 7, 45),
+          ),
+          throwsA(
+            isA<AttendanceRuleException>().having(
+              (e) => e.message,
+              'message',
+              contains('sudah melakukan check in'),
+            ),
+          ),
+        );
+        expect(sync.lastEnqueued, isNull);
+      },
+    );
+
+    test('locks a check-out until the start too', () async {
+      // A valid check-in from before the notice (decision B4).
+      final today = _today(checkInTime: '07:20', notice: notice());
+
+      var (:controller, :sync) = await setUpController();
+      await expectLater(
+        controller.capture(
+          type: AttendanceEventType.checkOut,
+          today: today,
+          at: DateTime(2026, 7, 12, 7, 50),
+        ),
+        ruleMessage(
+          'Anda telah mengajukan Izin Datang Terlambat. Check Out dapat '
+          'dilakukan setelah pukul 08:00.',
+        ),
+      );
+      expect(sync.lastEnqueued, isNull);
+
+      (:controller, :sync) = await setUpController();
+      await controller.capture(
+        type: AttendanceEventType.checkOut,
+        today: today,
+        at: DateTime(2026, 7, 12, 17),
+      );
+      expect(sync.lastEnqueued?.type, AttendanceEventType.checkOut);
+    });
+
+    test(
+      'a provisional notice locks with its own message from when it was sent',
+      () async {
+        // Sent at 07:30, outcome unconfirmed (no connection): the server may
+        // hold it, so later captures stay locked until the start.
+        final provisional = notice().copyWith(id: 0, unconfirmed: true);
+
+        var (:controller, :sync) = await setUpController();
+        await expectLater(
+          controller.capture(
+            type: AttendanceEventType.checkIn,
+            workMode: 'wfh',
+            today: _today(notice: provisional),
+            at: DateTime(2026, 7, 12, 7, 45),
+          ),
+          ruleMessage(
+            'Status Izin Datang Terlambat Anda belum terkonfirmasi. Check In '
+            'dapat dilakukan setelah pukul 08:00, atau sambungkan ke internet '
+            'untuk memperbarui status.',
+          ),
+        );
+        expect(sync.lastEnqueued, isNull);
+
+        // A capture from before the send is never locked (decision B4)...
+        (:controller, :sync) = await setUpController();
+        await controller.capture(
+          type: AttendanceEventType.checkIn,
+          workMode: 'wfh',
+          today: _today(notice: provisional),
+          at: DateTime(2026, 7, 12, 7, 20),
+        );
+        expect(sync.lastEnqueued, isNotNull);
+
+        // ...nor one after the start.
+        (:controller, :sync) = await setUpController();
+        await controller.capture(
+          type: AttendanceEventType.checkIn,
+          workMode: 'wfh',
+          today: _today(notice: provisional),
+          at: DateTime(2026, 7, 12, 8, 0, 1),
+        );
+        expect(sync.lastEnqueued, isNotNull);
       },
     );
   });
