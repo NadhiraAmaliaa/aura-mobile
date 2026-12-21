@@ -37,6 +37,16 @@ abstract interface class AttendanceQueueStore {
   /// Removes [userId]'s synced entries created before [cutoff] to keep the
   /// queue small.
   Future<void> purgeSyncedBefore(int userId, DateTime cutoff);
+
+  /// Records that [userId] has read the notice of the rejected captures
+  /// [clientEventIds], at [seenAt]. Only an unread rejection of that owner is
+  /// touched, and only its `rejection_seen_at`: the rejection itself (status,
+  /// reason, every captured field) is kept as it was.
+  Future<void> markRejectionsSeen(
+    int userId,
+    List<String> clientEventIds,
+    DateTime seenAt,
+  );
 }
 
 class SqfliteAttendanceQueueStore implements AttendanceQueueStore {
@@ -136,6 +146,24 @@ class SqfliteAttendanceQueueStore implements AttendanceQueueStore {
       ],
     );
   }
+
+  @override
+  Future<void> markRejectionsSeen(
+    int userId,
+    List<String> clientEventIds,
+    DateTime seenAt,
+  ) async {
+    if (clientEventIds.isEmpty) return;
+    final placeholders = List.filled(clientEventIds.length, '?').join(', ');
+    await _db.update(
+      attendanceQueueTable,
+      {'rejection_seen_at': seenAt.toIso8601String()},
+      where:
+          'user_id = ? AND status = ? AND rejection_seen_at IS NULL '
+          'AND client_event_id IN ($placeholders)',
+      whereArgs: [userId, QueuedEventStatus.rejected.wire, ...clientEventIds],
+    );
+  }
 }
 
 Map<String, Object?> _toRow(AttendanceQueueEntry entry) => {
@@ -159,11 +187,13 @@ Map<String, Object?> _toRow(AttendanceQueueEntry entry) => {
   'last_error': entry.lastError,
   'created_at': entry.createdAt.toIso8601String(),
   'synced_at': entry.syncedAt?.toIso8601String(),
+  'rejection_seen_at': entry.rejectionSeenAt?.toIso8601String(),
 };
 
 AttendanceQueueEntry _fromRow(Map<String, Object?> row) {
   final autoTime = row['auto_time_enabled'] as int?;
   final syncedAt = row['synced_at'] as String?;
+  final rejectionSeenAt = row['rejection_seen_at'] as String?;
   return AttendanceQueueEntry(
     clientEventId: row['client_event_id']! as String,
     type: AttendanceEventType.fromWire(row['event_type']! as String),
@@ -183,5 +213,8 @@ AttendanceQueueEntry _fromRow(Map<String, Object?> row) {
     lastError: row['last_error'] as String?,
     createdAt: DateTime.parse(row['created_at']! as String),
     syncedAt: syncedAt == null ? null : DateTime.parse(syncedAt),
+    rejectionSeenAt: rejectionSeenAt == null
+        ? null
+        : DateTime.parse(rejectionSeenAt),
   );
 }

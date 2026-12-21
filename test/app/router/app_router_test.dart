@@ -143,6 +143,7 @@ Future<_App> _pumpApp(
         universitiesProvider.overrideWith((ref) async => const <University>[]),
         attendanceDashboardProvider.overrideWith(_StubDashboard.new),
         pendingAttendanceCountProvider.overrideWith((ref) => 0),
+        unseenRejectedAttendancesProvider.overrideWithValue(const []),
         trustedAttendanceDateProvider.overrideWithValue(
           const AsyncData('2026-07-22'),
         ),

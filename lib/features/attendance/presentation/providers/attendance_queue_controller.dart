@@ -35,6 +35,11 @@ part 'attendance_queue_controller.g.dart';
 class AttendanceQueueController extends _$AttendanceQueueController {
   static const _uuid = Uuid();
 
+  /// Rejection notices read in this session, by client event id, with when.
+  /// Laid over every reload of the queue, so a reload that read the store
+  /// just before the read mark was written can never bring a notice back.
+  final _acknowledged = <String, DateTime>{};
+
   @override
   Future<List<AttendanceQueueEntry>> build() async {
     // Flush automatically when the device regains connectivity.
@@ -49,7 +54,7 @@ class AttendanceQueueController extends _$AttendanceQueueController {
     if (userId == null) return const [];
 
     final store = await ref.watch(attendanceQueueStoreProvider.future);
-    return store.allEntries(userId);
+    return _withAcknowledged(await store.allEntries(userId));
   }
 
   /// Builds a queue entry for a captured action, persists it, and attempts an
@@ -161,7 +166,58 @@ class AttendanceQueueController extends _$AttendanceQueueController {
     }
     final store = await ref.read(attendanceQueueStoreProvider.future);
     final entries = await store.allEntries(userId);
-    if (ref.mounted) state = AsyncData(entries);
+    if (ref.mounted) state = AsyncData(_withAcknowledged(entries));
+  }
+
+  /// Records that the user has read the notice of the rejected captures
+  /// [clientEventIds] (the "Mengerti" of the rejection dialog), so it is never
+  /// shown again, also after a restart.
+  ///
+  /// The state is marked read at once, before anything is awaited: the dialog
+  /// closes on the same tap, and must not find the notice still unread. The
+  /// mark is then stored. Should storing fail, the notice is unread again, so
+  /// it is shown again rather than lost. Only the read mark is written: the
+  /// rejection itself is kept.
+  Future<void> acknowledgeRejections(List<String> clientEventIds) async {
+    final userId = ref.read(currentUserIdProvider);
+    if (userId == null || clientEventIds.isEmpty) return;
+
+    final seenAt = DateTime.now();
+    for (final id in clientEventIds) {
+      _acknowledged.putIfAbsent(id, () => seenAt);
+    }
+    final entries = state.asData?.value;
+    if (entries != null) state = AsyncData(_withAcknowledged(entries));
+
+    try {
+      final store = await ref.read(attendanceQueueStoreProvider.future);
+      await store.markRejectionsSeen(userId, clientEventIds, seenAt);
+    } on Object {
+      clientEventIds.forEach(_acknowledged.remove);
+      try {
+        await _refresh();
+      } on Object {
+        // The store is unreadable as well: the notice comes back with the
+        // next reload, as nothing was stored.
+      }
+    }
+  }
+
+  /// [entries] with the rejections read in this session marked as read.
+  List<AttendanceQueueEntry> _withAcknowledged(
+    List<AttendanceQueueEntry> entries,
+  ) {
+    if (_acknowledged.isEmpty) return entries;
+    return [
+      for (final entry in entries)
+        switch (_acknowledged[entry.clientEventId]) {
+          final seenAt?
+              when entry.status == QueuedEventStatus.rejected &&
+                  entry.rejectionSeenAt == null =>
+            entry.copyWith(rejectionSeenAt: seenAt),
+          _ => entry,
+        },
+    ];
   }
 
   /// Throws an [AttendanceRuleException] when a deterministic backend rule would
@@ -389,6 +445,26 @@ int pendingAttendanceCount(Ref ref) {
   return entries
       .where((entry) => entry.status == QueuedEventStatus.pending)
       .length;
+}
+
+/// The captures the server rejected whose notice the user has not read yet,
+/// oldest capture first. Drives the "Absensi Tidak Tercatat" dialog; empty
+/// when there is none (or the queue is not loaded).
+@riverpod
+List<AttendanceQueueEntry> unseenRejectedAttendances(Ref ref) {
+  final entries =
+      ref.watch(attendanceQueueControllerProvider).asData?.value ??
+      const <AttendanceQueueEntry>[];
+  DateTime capturedMoment(AttendanceQueueEntry entry) =>
+      DateTime.tryParse(entry.capturedAt) ?? entry.createdAt;
+  return entries
+      .where(
+        (entry) =>
+            entry.status == QueuedEventStatus.rejected &&
+            entry.rejectionSeenAt == null,
+      )
+      .toList()
+    ..sort((a, b) => capturedMoment(a).compareTo(capturedMoment(b)));
 }
 
 /// Today's still-pending check-in / check-out actions, derived from the local

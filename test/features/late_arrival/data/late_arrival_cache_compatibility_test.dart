@@ -133,8 +133,11 @@ void main() {
       expect(cached.summary.hadir, 4);
     });
 
-    test('the local database version is unchanged by this feature', () async {
-      expect(await db.getVersion(), 6);
+    test('this feature adds no local database version', () async {
+      // Version 7 is the rejection notice's read mark (its own upgrade tests
+      // are in app_database_upgrade_test.dart); the notice itself only rides
+      // in the cached dashboard, so it needs no version of its own.
+      expect(await db.getVersion(), 7);
     });
   });
 }

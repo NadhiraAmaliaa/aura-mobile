@@ -169,6 +169,13 @@ class _CountingQueue implements AttendanceQueueStore {
   @override
   Future<void> purgeSyncedBefore(int userId, DateTime cutoff) =>
       _inner.purgeSyncedBefore(userId, cutoff);
+
+  @override
+  Future<void> markRejectionsSeen(
+    int userId,
+    List<String> clientEventIds,
+    DateTime seenAt,
+  ) => _inner.markRejectionsSeen(userId, clientEventIds, seenAt);
 }
 
 /// The sync endpoint: answers every capture with [result], recording each.

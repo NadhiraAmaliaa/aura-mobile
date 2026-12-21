@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:aura_mobile/core/database/app_database.dart';
 import 'package:aura_mobile/features/attendance/data/local/attendance_queue_entry.dart';
 import 'package:aura_mobile/features/attendance/data/local/attendance_queue_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -254,5 +257,97 @@ void main() {
       (await store.allEntries(userId)).map((e) => e.clientEventId).toSet(),
       {'ci', 'co'},
     );
+  });
+
+  group('rejection read mark', () {
+    AttendanceQueueEntry rejected(
+      String id, {
+      int owner = userId,
+      DateTime? seenAt,
+    }) => entry(id, owner: owner, status: QueuedEventStatus.rejected).copyWith(
+      attempts: 2,
+      lastError:
+          'Check In untuk mode ini hanya dapat dilakukan hingga pukul '
+          '17:00. Waktu Check In telah terlewati.',
+      rejectionSeenAt: seenAt,
+    );
+
+    test('round-trips through save', () async {
+      final seenAt = DateTime(2026, 12, 18, 8, 1, 2, 345);
+      await store.save(rejected('r', seenAt: seenAt));
+      await store.save(rejected('u'));
+
+      final byId = {
+        for (final e in await store.allEntries(userId)) e.clientEventId: e,
+      };
+      expect(byId['r']!.rejectionSeenAt, seenAt);
+      expect(byId['u']!.rejectionSeenAt, isNull);
+    });
+
+    test('marks only the listed, unread rejections of that user, and '
+        'changes nothing else', () async {
+      final earlier = DateTime(2026, 12, 17, 9);
+      final now = DateTime(2026, 12, 18, 8, 30);
+      await store.save(rejected('listed'));
+      await store.save(rejected('not-listed'));
+      await store.save(entry('pending'));
+      await store.save(entry('synced', status: QueuedEventStatus.synced));
+      await store.save(rejected('read-before', seenAt: earlier));
+      await store.save(rejected('other-user', owner: 8));
+
+      await store.markRejectionsSeen(userId, [
+        'listed',
+        'pending',
+        'synced',
+        'read-before',
+        'other-user',
+      ], now);
+
+      final byId = {
+        for (final e in [
+          ...await store.allEntries(userId),
+          ...await store.allEntries(8),
+        ])
+          e.clientEventId: e,
+      };
+      // The read mark is the only change: status, reason and every captured
+      // field are kept.
+      expect(byId['listed'], rejected('listed').copyWith(rejectionSeenAt: now));
+      expect(byId['not-listed'], rejected('not-listed'));
+      expect(byId['pending'], entry('pending'));
+      expect(byId['synced'], entry('synced', status: QueuedEventStatus.synced));
+      expect(byId['read-before'], rejected('read-before', seenAt: earlier));
+      expect(byId['other-user'], rejected('other-user', owner: 8));
+    });
+
+    test('an empty list changes nothing', () async {
+      await store.save(rejected('r'));
+
+      await store.markRejectionsSeen(userId, const [], DateTime(2026, 12, 18));
+
+      expect((await store.allEntries(userId)).single, rejected('r'));
+    });
+
+    test('the read mark survives a restart of the app', () async {
+      final dir = await Directory.systemTemp.createTemp('aura_seen_restart');
+      addTearDown(() => dir.delete(recursive: true));
+      final path = p.join(dir.path, 'aura_mobile.db');
+      final seenAt = DateTime(2026, 12, 18, 8, 30);
+
+      var file = await openAppDatabase(factory: databaseFactoryFfi, path: path);
+      await SqfliteAttendanceQueueStore(file).save(rejected('r'));
+      await SqfliteAttendanceQueueStore(
+        file,
+      ).markRejectionsSeen(userId, ['r'], seenAt);
+      await file.close();
+
+      file = await openAppDatabase(factory: databaseFactoryFfi, path: path);
+      final reopened = await SqfliteAttendanceQueueStore(
+        file,
+      ).allEntries(userId);
+      await file.close();
+      expect(reopened.single.rejectionSeenAt, seenAt);
+      expect(reopened.single.status, QueuedEventStatus.rejected);
+    });
   });
 }

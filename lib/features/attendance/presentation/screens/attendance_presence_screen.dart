@@ -30,6 +30,7 @@ import '../providers/trusted_time_status_notifier.dart';
 import '../widgets/attendance_action_buttons.dart';
 import '../widgets/attendance_block_dialogs.dart';
 import '../widgets/attendance_map.dart';
+import '../widgets/rejected_attendance_notice.dart';
 import '../widgets/today_history_table.dart';
 
 /// Work mode that requires on-site (office radius) validation.
@@ -394,9 +395,10 @@ class _AttendancePresenceScreenState
     return null;
   }
 
-  /// Turns a captured queue entry into user feedback: a blocking dialog for a
-  /// server rejection (a business-rule failure), otherwise a lightweight
-  /// snackbar for success or an offline-queued capture.
+  /// Turns a captured queue entry into user feedback: a lightweight snackbar
+  /// for success or an offline-queued capture. A server rejection is told by
+  /// the page's [RejectedAttendanceNotice], the same dialog as for a rejection
+  /// found by a later sync, so it is never announced twice.
   void _showCaptureOutcome(
     AttendanceQueueEntry entry, {
     required String syncedMessage,
@@ -410,7 +412,7 @@ class _AttendancePresenceScreenState
           tone: AuraSnackTone.pending,
         );
       case QueuedEventStatus.rejected:
-        _showAlert(entry.lastError ?? 'Absensi ditolak oleh server.');
+        break;
     }
   }
 
@@ -554,7 +556,7 @@ class _AttendancePresenceScreenState
     // Same page background and transparent AppBar as Home, Dashboard and
     // History. Only the page is painted — no Theme override — so the map and
     // the coordinates card render exactly as before.
-    return DecoratedBox(
+    final page = DecoratedBox(
       decoration: const BoxDecoration(gradient: _pageGradient),
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -646,6 +648,10 @@ class _AttendancePresenceScreenState
         ),
       ),
     );
+
+    // Tells about any capture the server rejected — an offline one synced
+    // later, or one sent right away — over Presensi.
+    return RejectedAttendanceNotice(child: page);
   }
 }
 
@@ -847,40 +853,53 @@ class _PendingSyncNoticeState extends ConsumerState<_PendingSyncNotice> {
         message = '${summary.synced} absensi berhasil dikirim.';
         tone = AuraSnackTone.success;
       } else if (summary.rejected > 0 && summary.stillPending == 0) {
-        message = 'Absensi ditolak server. Periksa detailnya.';
-        tone = AuraSnackTone.error;
+        // Told, with its reason, by the page's rejection dialog: no second
+        // message for it.
+        return;
       } else if (summary.stillPending > 0) {
-        message = 'Gagal mengirim: ${_pendingReason()}';
+        message = _syncFailedMessage;
         tone = AuraSnackTone.error;
       } else {
         message = 'Tidak ada absensi untuk dikirim.';
         tone = AuraSnackTone.info;
       }
       messenger.showSnackBar(auraSnackBar(message, tone: tone));
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
       messenger.showSnackBar(
-        auraSnackBar('Gagal mengirim: $error', tone: AuraSnackTone.error),
+        auraSnackBar(_syncFailedMessage, tone: AuraSnackTone.error),
       );
     } finally {
       if (mounted) setState(() => _flushing = false);
     }
   }
 
-  /// The error recorded on the oldest entry still awaiting sync, so the user
-  /// sees the concrete reason (timeout, connection refused, server error, …)
-  /// instead of a silent no-op.
-  String _pendingReason() {
-    final entries =
-        ref.read(attendanceQueueControllerProvider).asData?.value ??
-        const <AttendanceQueueEntry>[];
-    final pending = entries
-        .where((entry) => entry.status == QueuedEventStatus.pending)
-        .toList();
-    final reason = pending.isNotEmpty ? pending.last.lastError : null;
-    return (reason == null || reason.isEmpty)
-        ? 'menunggu koneksi. Coba lagi.'
-        : reason;
+  /// Shown when a manual retry leaves absences still waiting; the queued
+  /// entries are kept and sent later.
+  static const _syncFailedMessage =
+      'Sinkronisasi belum berhasil. Periksa koneksi internet Anda, lalu coba '
+      'lagi.';
+
+  static const _colors = AuraNotice.warning;
+  static const _title = 'Menunggu sinkronisasi';
+  static const _body = 'Absensi tersimpan di perangkat.';
+  static const _retry = 'Coba lagi';
+  static const _iconSize = 20.0;
+  static const _iconGap = 12.0;
+
+  /// Whether every word of the text still fits beside the "Coba lagi" button
+  /// in [width], the room inside the card. Only very large text on a narrow
+  /// screen does not; the button then goes below the text, so no word is
+  /// broken.
+  bool _retryFitsBeside(BuildContext context, double width) {
+    final button =
+        AuraForm.textSize(context, _retry, AuraNotice.actionLabel).width + 24;
+    final room = width - _iconSize - _iconGap - (button < 48 ? 48 : button);
+    bool fits(String text, TextStyle style) => text
+        .split(' ')
+        .every((word) => AuraForm.textSize(context, word, style).width <= room);
+    return fits(_title, AuraNotice.title(_colors)) &&
+        fits(_body, AuraNotice.body(_colors));
   }
 
   @override
@@ -888,46 +907,60 @@ class _PendingSyncNoticeState extends ConsumerState<_PendingSyncNotice> {
     final pending = ref.watch(pendingAttendanceCountProvider);
     if (pending == 0) return const SizedBox.shrink();
 
-    const colors = AuraNotice.warning;
+    const colors = _colors;
+    final message = Row(
+      children: [
+        Icon(Icons.cloud_upload_outlined, size: _iconSize, color: colors.ink),
+        const SizedBox(width: _iconGap),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(_title, style: AuraNotice.title(colors)),
+              Text(_body, style: AuraNotice.body(colors)),
+            ],
+          ),
+        ),
+      ],
+    );
+    final retry = TextButton(
+      onPressed: _flushing ? null : _flush,
+      style: AuraNotice.action(colors),
+      child: _flushing
+          ? SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: colors.ink,
+              ),
+            )
+          : const Text(_retry, style: AuraNotice.actionLabel),
+    );
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Container(
         padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
         decoration: AuraNotice.card(colors),
-        child: Row(
-          children: [
-            Icon(Icons.cloud_upload_outlined, size: 20, color: colors.ink),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Menunggu sinkronisasi',
-                    style: AuraNotice.title(colors),
-                  ),
-                  Text(
-                    'Absensi tersimpan di perangkat.',
-                    style: AuraNotice.body(colors),
-                  ),
-                ],
-              ),
-            ),
-            TextButton(
-              onPressed: _flushing ? null : _flush,
-              style: AuraNotice.action(colors),
-              child: _flushing
-                  ? SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: colors.ink,
-                      ),
-                    )
-                  : const Text('Kirim', style: AuraNotice.actionLabel),
-            ),
-          ],
+        child: LayoutBuilder(
+          builder: (context, constraints) =>
+              _retryFitsBeside(context, constraints.maxWidth)
+              ? Row(
+                  children: [
+                    Expanded(child: message),
+                    retry,
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: message,
+                    ),
+                    Align(alignment: Alignment.centerRight, child: retry),
+                  ],
+                ),
         ),
       ),
     );

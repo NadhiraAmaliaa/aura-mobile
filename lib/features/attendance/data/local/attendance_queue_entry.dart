@@ -42,6 +42,10 @@ enum QueuedEventStatus {
 /// fields are the frozen geofence snapshot captured at the moment of the action
 /// so the backend can validate WFO presence against the office configuration
 /// that was active on-device, independent of later admin changes.
+///
+/// [rejectionSeenAt] records when the user acknowledged the notice of a
+/// [QueuedEventStatus.rejected] capture; `null` while that notice is unread
+/// (and always for a pending or synced one). The rejection itself is kept.
 @freezed
 abstract class AttendanceQueueEntry with _$AttendanceQueueEntry {
   const factory AttendanceQueueEntry({
@@ -63,5 +67,6 @@ abstract class AttendanceQueueEntry with _$AttendanceQueueEntry {
     String? lastError,
     required DateTime createdAt,
     DateTime? syncedAt,
+    DateTime? rejectionSeenAt,
   }) = _AttendanceQueueEntry;
 }

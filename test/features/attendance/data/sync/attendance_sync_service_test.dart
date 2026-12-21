@@ -72,6 +72,23 @@ class _FakeQueueStore implements AttendanceQueueStore {
           e.createdAt.isBefore(cutoff),
     );
   }
+
+  @override
+  Future<void> markRejectionsSeen(
+    int userId,
+    List<String> clientEventIds,
+    DateTime seenAt,
+  ) async {
+    for (final id in clientEventIds) {
+      final e = entries[id];
+      if (e != null &&
+          e.userId == userId &&
+          e.status == QueuedEventStatus.rejected &&
+          e.rejectionSeenAt == null) {
+        entries[id] = e.copyWith(rejectionSeenAt: seenAt);
+      }
+    }
+  }
 }
 
 /// A repository whose `syncEvent` returns a per-event scripted result (falling
