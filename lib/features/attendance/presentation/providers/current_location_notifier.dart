@@ -17,10 +17,12 @@ class CurrentLocation extends _$CurrentLocation {
   CurrentLocationState build() => const CurrentLocationState.idle();
 
   /// Request the device's current position, updating [state] as it progresses.
+  /// A fix that arrives after the page was left is dropped: nothing shows it.
   Future<void> fetch() async {
     state = const CurrentLocationState.loading();
 
     final result = await ref.read(locationServiceProvider).getCurrentPosition();
+    if (!ref.mounted) return;
 
     state = switch (result) {
       LocationSuccess(:final position) => CurrentLocationState.success(
@@ -37,11 +39,12 @@ class CurrentLocation extends _$CurrentLocation {
   /// Uses a short GPS warm-up so submission uses a current fix rather than the
   /// one captured when the page opened. Updates [state] so the map and
   /// coordinate read-out reflect the fresh position, and returns it (or `null`
-  /// when acquisition failed).
+  /// when acquisition failed, or the page was left meanwhile).
   Future<GeoPosition?> acquireFresh() async {
     state = const CurrentLocationState.loading();
 
     final result = await ref.read(locationServiceProvider).getBestPosition();
+    if (!ref.mounted) return null;
 
     switch (result) {
       case LocationSuccess(:final position):

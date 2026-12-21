@@ -56,7 +56,7 @@ final class CurrentLocationProvider
   }
 }
 
-String _$currentLocationHash() => r'4fa204d09d94d41e37f6cb4a16ed97a756fa7cf4';
+String _$currentLocationHash() => r'6b02ec3d67bae30cc5f7d63f4cf2afc8e8c716f7';
 
 /// Drives the "get my current location" flow for attendance.
 ///
