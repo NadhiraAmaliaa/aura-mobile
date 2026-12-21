@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:aura_mobile/app/router/routes.dart';
 import 'package:aura_mobile/core/error/app_exception.dart';
+import 'package:aura_mobile/core/files/attachment_file_selector.dart';
 import 'package:aura_mobile/core/network/api_result.dart';
 import 'package:aura_mobile/features/leave/data/models/leave_models.dart';
 import 'package:aura_mobile/features/leave/data/models/leave_submission.dart';
@@ -583,6 +584,115 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Landing'), findsOneWidget);
+  });
+
+  group('evidence', () {
+    /// The picker answers with [path], or a document that cannot be read.
+    void picker(WidgetTester tester, {String? path, bool fails = false}) {
+      const channel = MethodChannel('plugins.flutter.io/file_selector');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+        call,
+      ) async {
+        if (fails) throw PlatformException(code: 'read_failed');
+        return path == null ? null : [path];
+      });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          null,
+        ),
+      );
+    }
+
+    Future<void> pick(WidgetTester tester) async {
+      await tester.ensureVisible(find.text('Pilih Berkas'));
+      await tester.tap(find.text('Pilih Berkas'));
+      for (var i = 0; i < 3; i++) {
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 200)),
+        );
+      }
+      await tester.pumpAndSettle();
+    }
+
+    File copyIn(Directory cache, int bytes) =>
+        File(
+            [
+              cache.path,
+              attachmentCopyFolder,
+              'k9',
+              'surat-dokter.pdf',
+            ].join(Platform.pathSeparator),
+          )
+          ..createSync(recursive: true)
+          ..writeAsBytesSync(Uint8List(bytes));
+
+    testWidgets('a picked file is sent as before, then its copy deleted', (
+      tester,
+    ) async {
+      final cache = Directory.systemTemp.createTempSync('leave-cache');
+      addTearDown(() => cache.deleteSync(recursive: true));
+      final copy = copyIn(cache, 1258291);
+      picker(tester, path: copy.path);
+      final notifier = await _pumpForm(tester);
+
+      await pick(tester);
+      expect(find.text('surat-dokter.pdf'), findsOneWidget);
+      expect(find.text('1.2 MB'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextFormField).at(0), 'Keluarga');
+      await _pickFirstEmptyDate(tester);
+      await _pickFirstEmptyDate(tester);
+      await _tapSubmit(tester);
+      await tester.pumpAndSettle();
+      // The deletion is real file I/O started under the fake clock.
+      for (var i = 0; i < 4; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pump();
+      }
+
+      expect(notifier.submissions.single.evidence?.path, copy.path);
+      expect(find.text('Landing'), findsOneWidget);
+      expect(copy.existsSync(), isFalse);
+    });
+
+    testWidgets('a file over 5 MB is refused with the existing message', (
+      tester,
+    ) async {
+      final cache = Directory.systemTemp.createTempSync('leave-cache');
+      addTearDown(() => cache.deleteSync(recursive: true));
+      picker(tester, path: copyIn(cache, 5 * 1024 * 1024 + 1).path);
+      await _pumpForm(tester);
+
+      await pick(tester);
+      expect(find.text('Ukuran lampiran maksimal 5 MB.'), findsOneWidget);
+      expect(find.text('surat-dokter.pdf'), findsNothing);
+    });
+
+    testWidgets('an unreadable pick says so and attaches nothing', (
+      tester,
+    ) async {
+      picker(tester, fails: true);
+      await _pumpForm(tester);
+
+      await pick(tester);
+      expect(find.text(attachmentUnreadableMessage), findsOneWidget);
+      expect(find.text('Pilih Berkas'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a cancelled pick changes nothing', (tester) async {
+      picker(tester);
+      await _pumpForm(tester);
+
+      await pick(tester);
+      expect(find.text('Pilih Berkas'), findsOneWidget);
+      expect(find.text(attachmentUnreadableMessage), findsNothing);
+      expect(find.text('Ukuran lampiran maksimal 5 MB.'), findsNothing);
+    });
   });
 
   testWidgets('maps a 422 back onto its field', (tester) async {

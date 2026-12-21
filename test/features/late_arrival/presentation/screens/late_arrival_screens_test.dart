@@ -6,6 +6,7 @@ import 'package:aura_mobile/app/router/routes.dart';
 import 'package:aura_mobile/core/device/trusted_time_providers.dart';
 import 'package:aura_mobile/core/device/trusted_time_service.dart';
 import 'package:aura_mobile/core/error/app_exception.dart';
+import 'package:aura_mobile/core/files/attachment_file_selector.dart';
 import 'package:aura_mobile/core/network/api_result.dart';
 import 'package:aura_mobile/features/attendance/data/models/attendance_models.dart';
 import 'package:aura_mobile/features/attendance/presentation/providers/attendance_dashboard_notifier.dart';
@@ -366,6 +367,33 @@ void _pickerReturns(WidgetTester tester, String? path) {
     ),
   );
 }
+
+/// Answers the file picker with a document that cannot be read.
+void _pickerFails(WidgetTester tester) {
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    const MethodChannel('plugins.flutter.io/file_selector'),
+    (call) async => throw PlatformException(code: 'read_failed'),
+  );
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/file_selector'),
+      null,
+    ),
+  );
+}
+
+/// A copy as the Android attachment reader makes it, in its own folder.
+File _readerCopy(Directory cache, String id, String name, int bytes) =>
+    File(
+        [
+          cache.path,
+          attachmentCopyFolder,
+          id,
+          name,
+        ].join(Platform.pathSeparator),
+      )
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(Uint8List(bytes));
 
 /// Lets the picker answer, then the picked file's size be read from disk
 /// (real I/O, outside the fake clock).
@@ -902,6 +930,80 @@ void main() {
       await tester.tap(find.text('Kirim'));
       await _settle(tester);
       expect(app.submitter.submissions.single.attachment, isNull);
+    });
+
+    testWidgets('an unreadable pick says so, attaches nothing, and the form '
+        'still sends', (tester) async {
+      _pickerFails(tester);
+
+      final app = await openForm(tester);
+      await tester.ensureVisible(find.text('Pilih Berkas'));
+      await tester.tap(find.text('Pilih Berkas'));
+      await _pickedFileRead(tester);
+      expect(find.text(attachmentUnreadableMessage), findsOneWidget);
+      expect(find.text('Pilih Berkas'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.enterText(find.byType(TextFormField), _reason);
+      await tester.ensureVisible(find.text(_sendLabel));
+      await tester.tap(find.text(_sendLabel));
+      await _settle(tester);
+      await tester.tap(find.text('Kirim'));
+      await _settle(tester);
+      expect(app.submitter.submissions.single.attachment, isNull);
+    });
+
+    testWidgets('a copy is deleted once replaced, removed or sent, and kept '
+        'until then', (tester) async {
+      final cache = Directory.systemTemp.createTempSync('idt-cache');
+      addTearDown(() => cache.deleteSync(recursive: true));
+      final first = _readerCopy(cache, 'a1', 'foto.jpg', 1000);
+      final second = _readerCopy(cache, 'b2', 'surat.pdf', 2000);
+      final third = _readerCopy(cache, 'c3', 'bukti.png', 3000);
+      Future<void> pick(File file) async {
+        _pickerReturns(tester, file.path);
+        await tester.ensureVisible(find.text('Pilih Berkas'));
+        await tester.tap(find.text('Pilih Berkas'));
+        await _pickedFileRead(tester);
+      }
+
+      // Real file I/O started under the fake clock: let it run and land.
+      Future<void> io() async {
+        for (var i = 0; i < 4; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 100)),
+          );
+          await tester.pump();
+        }
+      }
+
+      final app = await openForm(tester);
+      await pick(first);
+      // Replaced by another pick.
+      await tester.tap(find.byTooltip('Hapus lampiran'));
+      await _settle(tester);
+      await io();
+      expect(first.existsSync(), isFalse);
+
+      await pick(second);
+      expect(find.text('surat.pdf'), findsOneWidget);
+      await tester.tap(find.byTooltip('Hapus lampiran'));
+      await _settle(tester);
+      await io();
+      expect(second.existsSync(), isFalse);
+
+      await pick(third);
+      await tester.enterText(find.byType(TextFormField), _reason);
+      await tester.ensureVisible(find.text(_sendLabel));
+      await tester.tap(find.text(_sendLabel));
+      await _settle(tester);
+      // Still there while it is being sent.
+      expect(third.existsSync(), isTrue);
+      await tester.tap(find.text('Kirim'));
+      await _settle(tester);
+      await io();
+      expect(app.submitter.submissions.single.attachment?.path, third.path);
+      expect(third.existsSync(), isFalse);
     });
 
     testWidgets('maps a 422 back onto the reason', (tester) async {

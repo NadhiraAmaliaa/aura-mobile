@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/error/app_exception.dart';
+import '../../../../core/files/attachment_file_selector.dart';
 import '../../../../core/network/api_result.dart';
 import '../../../../shared/widgets/aura_attachment_field.dart';
 import '../../../../shared/widgets/aura_dialog.dart';
@@ -146,6 +148,7 @@ class _LateArrivalSubmitScreenState
           enabled: !_isSubmitting,
           onPick: _pickAttachment,
           onRemove: () => setState(() {
+            unawaited(discardAttachmentCopy(_attachment));
             _attachment = null;
             _attachmentSize = 0;
             _attachmentError = null;
@@ -189,14 +192,28 @@ class _LateArrivalSubmitScreenState
         'org.webmproject.webp',
       ],
     );
-    final file = await openFile(acceptedTypeGroups: [typeGroup]);
-    if (file == null || !mounted) return;
-
-    final size = await file.length();
+    final XFile? file;
+    final int size;
+    try {
+      file = await openFile(acceptedTypeGroups: [typeGroup]);
+      if (file == null || !mounted) return;
+      size = await file.length();
+    } on Object {
+      // Unreadable (a cloud document that cannot be downloaded, revoked
+      // access): nothing is attached, and the user can pick again.
+      if (mounted) {
+        setState(() => _attachmentError = attachmentUnreadableMessage);
+      }
+      return;
+    }
     if (!mounted) return;
     if (size > _maxAttachmentBytes) {
       setState(() => _attachmentError = 'Ukuran lampiran maksimal 5 MB.');
       return;
+    }
+    final replaced = _attachment;
+    if (replaced != null && replaced.path != file.path) {
+      unawaited(discardAttachmentCopy(replaced));
     }
     setState(() {
       _attachment = file;
@@ -229,6 +246,8 @@ class _LateArrivalSubmitScreenState
 
       switch (result) {
         case Success():
+          // Sent: the copy picked for it is no longer needed.
+          unawaited(discardAttachmentCopy(_attachment));
           _showSnack(lateArrivalSubmittedMessage, tone: AuraSnackTone.success);
           context.pop();
         case Failure(:final exception):
@@ -250,6 +269,8 @@ class _LateArrivalSubmitScreenState
       // Possibly stored: the IDT page shows the unconfirmed status, with
       // "Perbarui Status" and a resend.
       _showSnack(error.message, tone: AuraSnackTone.warning);
+      // A resend starts from a new pick, so this copy is no longer needed.
+      unawaited(discardAttachmentCopy(_attachment));
       context.pop();
       return;
     }

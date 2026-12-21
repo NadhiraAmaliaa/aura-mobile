@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/error/app_exception.dart';
+import '../../../../core/files/attachment_file_selector.dart';
 import '../../../../core/network/api_result.dart';
 import '../../../../shared/widgets/aura_attachment_field.dart';
 import '../../../../shared/widgets/aura_form.dart';
@@ -204,6 +206,7 @@ class _LeaveSubmitScreenState extends ConsumerState<LeaveSubmitScreen> {
           enabled: !_isSubmitting,
           onPick: _pickEvidence,
           onRemove: () => setState(() {
+            unawaited(discardAttachmentCopy(_evidence));
             _evidence = null;
             _evidenceSize = 0;
             _evidenceError = null;
@@ -333,13 +336,26 @@ class _LeaveSubmitScreenState extends ConsumerState<LeaveSubmitScreen> {
         'org.webmproject.webp',
       ],
     );
-    final file = await openFile(acceptedTypeGroups: [typeGroup]);
-    if (file == null) return;
-
-    final size = await file.length();
+    final XFile? file;
+    final int size;
+    try {
+      file = await openFile(acceptedTypeGroups: [typeGroup]);
+      if (file == null || !mounted) return;
+      size = await file.length();
+    } on Object {
+      // Unreadable (a cloud document that cannot be downloaded, revoked
+      // access): nothing is attached, and the user can pick again.
+      if (mounted) setState(() => _evidenceError = attachmentUnreadableMessage);
+      return;
+    }
+    if (!mounted) return;
     if (size > _maxEvidenceBytes) {
       setState(() => _evidenceError = 'Ukuran lampiran maksimal 5 MB.');
       return;
+    }
+    final replaced = _evidence;
+    if (replaced != null && replaced.path != file.path) {
+      unawaited(discardAttachmentCopy(replaced));
     }
     setState(() {
       _evidence = file;
@@ -386,6 +402,8 @@ class _LeaveSubmitScreenState extends ConsumerState<LeaveSubmitScreen> {
 
       result.fold(
         onSuccess: (_) {
+          // Sent: the copy picked for it is no longer needed.
+          unawaited(discardAttachmentCopy(_evidence));
           _showSnack(
             'Pengajuan berhasil dikirim.',
             tone: AuraSnackTone.success,
