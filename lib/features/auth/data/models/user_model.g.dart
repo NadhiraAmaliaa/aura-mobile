@@ -42,6 +42,9 @@ _InternModel _$InternModelFromJson(Map<String, dynamic> json) => _InternModel(
   startDate: json['start_date'] as String?,
   endDate: json['end_date'] as String?,
   divisionId: (json['division_id'] as num?)?.toInt(),
+  serverIdentifierLabel: json['identifier_label'] as String?,
+  usesStudyProgram: json['uses_study_program'] as bool?,
+  serverStudyProgramLabel: json['study_program_label'] as String?,
 );
 
 Map<String, dynamic> _$InternModelToJson(_InternModel instance) =>
@@ -58,6 +61,9 @@ Map<String, dynamic> _$InternModelToJson(_InternModel instance) =>
       'start_date': instance.startDate,
       'end_date': instance.endDate,
       'division_id': instance.divisionId,
+      'identifier_label': instance.serverIdentifierLabel,
+      'uses_study_program': instance.usesStudyProgram,
+      'study_program_label': instance.serverStudyProgramLabel,
     };
 
 _UserEnvelope _$UserEnvelopeFromJson(Map<String, dynamic> json) =>

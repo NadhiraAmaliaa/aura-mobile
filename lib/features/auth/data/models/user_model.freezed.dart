@@ -320,7 +320,7 @@ $InternModelCopyWith<$Res>? get intern {
 /// @nodoc
 mixin _$InternModel {
 
- int get id; String get nim; String? get phone; String get status; String? get university;@JsonKey(name: 'institution_type') String? get institutionType; String? get major; String? get program; String? get division;@JsonKey(name: 'start_date') String? get startDate;@JsonKey(name: 'end_date') String? get endDate;@JsonKey(name: 'division_id') int? get divisionId;
+ int get id; String get nim; String? get phone; String get status; String? get university;@JsonKey(name: 'institution_type') String? get institutionType; String? get major; String? get program; String? get division;@JsonKey(name: 'start_date') String? get startDate;@JsonKey(name: 'end_date') String? get endDate;@JsonKey(name: 'division_id') int? get divisionId;@JsonKey(name: 'identifier_label') String? get serverIdentifierLabel;@JsonKey(name: 'uses_study_program') bool? get usesStudyProgram;@JsonKey(name: 'study_program_label') String? get serverStudyProgramLabel;
 /// Create a copy of InternModel
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -333,16 +333,16 @@ $InternModelCopyWith<InternModel> get copyWith => _$InternModelCopyWithImpl<Inte
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is InternModel&&(identical(other.id, id) || other.id == id)&&(identical(other.nim, nim) || other.nim == nim)&&(identical(other.phone, phone) || other.phone == phone)&&(identical(other.status, status) || other.status == status)&&(identical(other.university, university) || other.university == university)&&(identical(other.institutionType, institutionType) || other.institutionType == institutionType)&&(identical(other.major, major) || other.major == major)&&(identical(other.program, program) || other.program == program)&&(identical(other.division, division) || other.division == division)&&(identical(other.startDate, startDate) || other.startDate == startDate)&&(identical(other.endDate, endDate) || other.endDate == endDate)&&(identical(other.divisionId, divisionId) || other.divisionId == divisionId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is InternModel&&(identical(other.id, id) || other.id == id)&&(identical(other.nim, nim) || other.nim == nim)&&(identical(other.phone, phone) || other.phone == phone)&&(identical(other.status, status) || other.status == status)&&(identical(other.university, university) || other.university == university)&&(identical(other.institutionType, institutionType) || other.institutionType == institutionType)&&(identical(other.major, major) || other.major == major)&&(identical(other.program, program) || other.program == program)&&(identical(other.division, division) || other.division == division)&&(identical(other.startDate, startDate) || other.startDate == startDate)&&(identical(other.endDate, endDate) || other.endDate == endDate)&&(identical(other.divisionId, divisionId) || other.divisionId == divisionId)&&(identical(other.serverIdentifierLabel, serverIdentifierLabel) || other.serverIdentifierLabel == serverIdentifierLabel)&&(identical(other.usesStudyProgram, usesStudyProgram) || other.usesStudyProgram == usesStudyProgram)&&(identical(other.serverStudyProgramLabel, serverStudyProgramLabel) || other.serverStudyProgramLabel == serverStudyProgramLabel));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,nim,phone,status,university,institutionType,major,program,division,startDate,endDate,divisionId);
+int get hashCode => Object.hash(runtimeType,id,nim,phone,status,university,institutionType,major,program,division,startDate,endDate,divisionId,serverIdentifierLabel,usesStudyProgram,serverStudyProgramLabel);
 
 @override
 String toString() {
-  return 'InternModel(id: $id, nim: $nim, phone: $phone, status: $status, university: $university, institutionType: $institutionType, major: $major, program: $program, division: $division, startDate: $startDate, endDate: $endDate, divisionId: $divisionId)';
+  return 'InternModel(id: $id, nim: $nim, phone: $phone, status: $status, university: $university, institutionType: $institutionType, major: $major, program: $program, division: $division, startDate: $startDate, endDate: $endDate, divisionId: $divisionId, serverIdentifierLabel: $serverIdentifierLabel, usesStudyProgram: $usesStudyProgram, serverStudyProgramLabel: $serverStudyProgramLabel)';
 }
 
 
@@ -353,7 +353,7 @@ abstract mixin class $InternModelCopyWith<$Res>  {
   factory $InternModelCopyWith(InternModel value, $Res Function(InternModel) _then) = _$InternModelCopyWithImpl;
 @useResult
 $Res call({
- int id, String nim, String? phone, String status, String? university,@JsonKey(name: 'institution_type') String? institutionType, String? major, String? program, String? division,@JsonKey(name: 'start_date') String? startDate,@JsonKey(name: 'end_date') String? endDate,@JsonKey(name: 'division_id') int? divisionId
+ int id, String nim, String? phone, String status, String? university,@JsonKey(name: 'institution_type') String? institutionType, String? major, String? program, String? division,@JsonKey(name: 'start_date') String? startDate,@JsonKey(name: 'end_date') String? endDate,@JsonKey(name: 'division_id') int? divisionId,@JsonKey(name: 'identifier_label') String? serverIdentifierLabel,@JsonKey(name: 'uses_study_program') bool? usesStudyProgram,@JsonKey(name: 'study_program_label') String? serverStudyProgramLabel
 });
 
 
@@ -370,7 +370,7 @@ class _$InternModelCopyWithImpl<$Res>
 
 /// Create a copy of InternModel
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? nim = null,Object? phone = freezed,Object? status = null,Object? university = freezed,Object? institutionType = freezed,Object? major = freezed,Object? program = freezed,Object? division = freezed,Object? startDate = freezed,Object? endDate = freezed,Object? divisionId = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? nim = null,Object? phone = freezed,Object? status = null,Object? university = freezed,Object? institutionType = freezed,Object? major = freezed,Object? program = freezed,Object? division = freezed,Object? startDate = freezed,Object? endDate = freezed,Object? divisionId = freezed,Object? serverIdentifierLabel = freezed,Object? usesStudyProgram = freezed,Object? serverStudyProgramLabel = freezed,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,nim: null == nim ? _self.nim : nim // ignore: cast_nullable_to_non_nullable
@@ -384,7 +384,10 @@ as String?,division: freezed == division ? _self.division : division // ignore: 
 as String?,startDate: freezed == startDate ? _self.startDate : startDate // ignore: cast_nullable_to_non_nullable
 as String?,endDate: freezed == endDate ? _self.endDate : endDate // ignore: cast_nullable_to_non_nullable
 as String?,divisionId: freezed == divisionId ? _self.divisionId : divisionId // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,serverIdentifierLabel: freezed == serverIdentifierLabel ? _self.serverIdentifierLabel : serverIdentifierLabel // ignore: cast_nullable_to_non_nullable
+as String?,usesStudyProgram: freezed == usesStudyProgram ? _self.usesStudyProgram : usesStudyProgram // ignore: cast_nullable_to_non_nullable
+as bool?,serverStudyProgramLabel: freezed == serverStudyProgramLabel ? _self.serverStudyProgramLabel : serverStudyProgramLabel // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -469,10 +472,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String nim,  String? phone,  String status,  String? university, @JsonKey(name: 'institution_type')  String? institutionType,  String? major,  String? program,  String? division, @JsonKey(name: 'start_date')  String? startDate, @JsonKey(name: 'end_date')  String? endDate, @JsonKey(name: 'division_id')  int? divisionId)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String nim,  String? phone,  String status,  String? university, @JsonKey(name: 'institution_type')  String? institutionType,  String? major,  String? program,  String? division, @JsonKey(name: 'start_date')  String? startDate, @JsonKey(name: 'end_date')  String? endDate, @JsonKey(name: 'division_id')  int? divisionId, @JsonKey(name: 'identifier_label')  String? serverIdentifierLabel, @JsonKey(name: 'uses_study_program')  bool? usesStudyProgram, @JsonKey(name: 'study_program_label')  String? serverStudyProgramLabel)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _InternModel() when $default != null:
-return $default(_that.id,_that.nim,_that.phone,_that.status,_that.university,_that.institutionType,_that.major,_that.program,_that.division,_that.startDate,_that.endDate,_that.divisionId);case _:
+return $default(_that.id,_that.nim,_that.phone,_that.status,_that.university,_that.institutionType,_that.major,_that.program,_that.division,_that.startDate,_that.endDate,_that.divisionId,_that.serverIdentifierLabel,_that.usesStudyProgram,_that.serverStudyProgramLabel);case _:
   return orElse();
 
 }
@@ -490,10 +493,10 @@ return $default(_that.id,_that.nim,_that.phone,_that.status,_that.university,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String nim,  String? phone,  String status,  String? university, @JsonKey(name: 'institution_type')  String? institutionType,  String? major,  String? program,  String? division, @JsonKey(name: 'start_date')  String? startDate, @JsonKey(name: 'end_date')  String? endDate, @JsonKey(name: 'division_id')  int? divisionId)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String nim,  String? phone,  String status,  String? university, @JsonKey(name: 'institution_type')  String? institutionType,  String? major,  String? program,  String? division, @JsonKey(name: 'start_date')  String? startDate, @JsonKey(name: 'end_date')  String? endDate, @JsonKey(name: 'division_id')  int? divisionId, @JsonKey(name: 'identifier_label')  String? serverIdentifierLabel, @JsonKey(name: 'uses_study_program')  bool? usesStudyProgram, @JsonKey(name: 'study_program_label')  String? serverStudyProgramLabel)  $default,) {final _that = this;
 switch (_that) {
 case _InternModel():
-return $default(_that.id,_that.nim,_that.phone,_that.status,_that.university,_that.institutionType,_that.major,_that.program,_that.division,_that.startDate,_that.endDate,_that.divisionId);case _:
+return $default(_that.id,_that.nim,_that.phone,_that.status,_that.university,_that.institutionType,_that.major,_that.program,_that.division,_that.startDate,_that.endDate,_that.divisionId,_that.serverIdentifierLabel,_that.usesStudyProgram,_that.serverStudyProgramLabel);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -510,10 +513,10 @@ return $default(_that.id,_that.nim,_that.phone,_that.status,_that.university,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String nim,  String? phone,  String status,  String? university, @JsonKey(name: 'institution_type')  String? institutionType,  String? major,  String? program,  String? division, @JsonKey(name: 'start_date')  String? startDate, @JsonKey(name: 'end_date')  String? endDate, @JsonKey(name: 'division_id')  int? divisionId)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String nim,  String? phone,  String status,  String? university, @JsonKey(name: 'institution_type')  String? institutionType,  String? major,  String? program,  String? division, @JsonKey(name: 'start_date')  String? startDate, @JsonKey(name: 'end_date')  String? endDate, @JsonKey(name: 'division_id')  int? divisionId, @JsonKey(name: 'identifier_label')  String? serverIdentifierLabel, @JsonKey(name: 'uses_study_program')  bool? usesStudyProgram, @JsonKey(name: 'study_program_label')  String? serverStudyProgramLabel)?  $default,) {final _that = this;
 switch (_that) {
 case _InternModel() when $default != null:
-return $default(_that.id,_that.nim,_that.phone,_that.status,_that.university,_that.institutionType,_that.major,_that.program,_that.division,_that.startDate,_that.endDate,_that.divisionId);case _:
+return $default(_that.id,_that.nim,_that.phone,_that.status,_that.university,_that.institutionType,_that.major,_that.program,_that.division,_that.startDate,_that.endDate,_that.divisionId,_that.serverIdentifierLabel,_that.usesStudyProgram,_that.serverStudyProgramLabel);case _:
   return null;
 
 }
@@ -525,7 +528,7 @@ return $default(_that.id,_that.nim,_that.phone,_that.status,_that.university,_th
 @JsonSerializable()
 
 class _InternModel implements InternModel {
-  const _InternModel({required this.id, required this.nim, this.phone, required this.status, this.university, @JsonKey(name: 'institution_type') this.institutionType, this.major, this.program, this.division, @JsonKey(name: 'start_date') this.startDate, @JsonKey(name: 'end_date') this.endDate, @JsonKey(name: 'division_id') this.divisionId});
+  const _InternModel({required this.id, required this.nim, this.phone, required this.status, this.university, @JsonKey(name: 'institution_type') this.institutionType, this.major, this.program, this.division, @JsonKey(name: 'start_date') this.startDate, @JsonKey(name: 'end_date') this.endDate, @JsonKey(name: 'division_id') this.divisionId, @JsonKey(name: 'identifier_label') this.serverIdentifierLabel, @JsonKey(name: 'uses_study_program') this.usesStudyProgram, @JsonKey(name: 'study_program_label') this.serverStudyProgramLabel});
   factory _InternModel.fromJson(Map<String, dynamic> json) => _$InternModelFromJson(json);
 
 @override final  int id;
@@ -540,6 +543,9 @@ class _InternModel implements InternModel {
 @override@JsonKey(name: 'start_date') final  String? startDate;
 @override@JsonKey(name: 'end_date') final  String? endDate;
 @override@JsonKey(name: 'division_id') final  int? divisionId;
+@override@JsonKey(name: 'identifier_label') final  String? serverIdentifierLabel;
+@override@JsonKey(name: 'uses_study_program') final  bool? usesStudyProgram;
+@override@JsonKey(name: 'study_program_label') final  String? serverStudyProgramLabel;
 
 /// Create a copy of InternModel
 /// with the given fields replaced by the non-null parameter values.
@@ -554,16 +560,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _InternModel&&(identical(other.id, id) || other.id == id)&&(identical(other.nim, nim) || other.nim == nim)&&(identical(other.phone, phone) || other.phone == phone)&&(identical(other.status, status) || other.status == status)&&(identical(other.university, university) || other.university == university)&&(identical(other.institutionType, institutionType) || other.institutionType == institutionType)&&(identical(other.major, major) || other.major == major)&&(identical(other.program, program) || other.program == program)&&(identical(other.division, division) || other.division == division)&&(identical(other.startDate, startDate) || other.startDate == startDate)&&(identical(other.endDate, endDate) || other.endDate == endDate)&&(identical(other.divisionId, divisionId) || other.divisionId == divisionId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _InternModel&&(identical(other.id, id) || other.id == id)&&(identical(other.nim, nim) || other.nim == nim)&&(identical(other.phone, phone) || other.phone == phone)&&(identical(other.status, status) || other.status == status)&&(identical(other.university, university) || other.university == university)&&(identical(other.institutionType, institutionType) || other.institutionType == institutionType)&&(identical(other.major, major) || other.major == major)&&(identical(other.program, program) || other.program == program)&&(identical(other.division, division) || other.division == division)&&(identical(other.startDate, startDate) || other.startDate == startDate)&&(identical(other.endDate, endDate) || other.endDate == endDate)&&(identical(other.divisionId, divisionId) || other.divisionId == divisionId)&&(identical(other.serverIdentifierLabel, serverIdentifierLabel) || other.serverIdentifierLabel == serverIdentifierLabel)&&(identical(other.usesStudyProgram, usesStudyProgram) || other.usesStudyProgram == usesStudyProgram)&&(identical(other.serverStudyProgramLabel, serverStudyProgramLabel) || other.serverStudyProgramLabel == serverStudyProgramLabel));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,nim,phone,status,university,institutionType,major,program,division,startDate,endDate,divisionId);
+int get hashCode => Object.hash(runtimeType,id,nim,phone,status,university,institutionType,major,program,division,startDate,endDate,divisionId,serverIdentifierLabel,usesStudyProgram,serverStudyProgramLabel);
 
 @override
 String toString() {
-  return 'InternModel(id: $id, nim: $nim, phone: $phone, status: $status, university: $university, institutionType: $institutionType, major: $major, program: $program, division: $division, startDate: $startDate, endDate: $endDate, divisionId: $divisionId)';
+  return 'InternModel(id: $id, nim: $nim, phone: $phone, status: $status, university: $university, institutionType: $institutionType, major: $major, program: $program, division: $division, startDate: $startDate, endDate: $endDate, divisionId: $divisionId, serverIdentifierLabel: $serverIdentifierLabel, usesStudyProgram: $usesStudyProgram, serverStudyProgramLabel: $serverStudyProgramLabel)';
 }
 
 
@@ -574,7 +580,7 @@ abstract mixin class _$InternModelCopyWith<$Res> implements $InternModelCopyWith
   factory _$InternModelCopyWith(_InternModel value, $Res Function(_InternModel) _then) = __$InternModelCopyWithImpl;
 @override @useResult
 $Res call({
- int id, String nim, String? phone, String status, String? university,@JsonKey(name: 'institution_type') String? institutionType, String? major, String? program, String? division,@JsonKey(name: 'start_date') String? startDate,@JsonKey(name: 'end_date') String? endDate,@JsonKey(name: 'division_id') int? divisionId
+ int id, String nim, String? phone, String status, String? university,@JsonKey(name: 'institution_type') String? institutionType, String? major, String? program, String? division,@JsonKey(name: 'start_date') String? startDate,@JsonKey(name: 'end_date') String? endDate,@JsonKey(name: 'division_id') int? divisionId,@JsonKey(name: 'identifier_label') String? serverIdentifierLabel,@JsonKey(name: 'uses_study_program') bool? usesStudyProgram,@JsonKey(name: 'study_program_label') String? serverStudyProgramLabel
 });
 
 
@@ -591,7 +597,7 @@ class __$InternModelCopyWithImpl<$Res>
 
 /// Create a copy of InternModel
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? nim = null,Object? phone = freezed,Object? status = null,Object? university = freezed,Object? institutionType = freezed,Object? major = freezed,Object? program = freezed,Object? division = freezed,Object? startDate = freezed,Object? endDate = freezed,Object? divisionId = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? nim = null,Object? phone = freezed,Object? status = null,Object? university = freezed,Object? institutionType = freezed,Object? major = freezed,Object? program = freezed,Object? division = freezed,Object? startDate = freezed,Object? endDate = freezed,Object? divisionId = freezed,Object? serverIdentifierLabel = freezed,Object? usesStudyProgram = freezed,Object? serverStudyProgramLabel = freezed,}) {
   return _then(_InternModel(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,nim: null == nim ? _self.nim : nim // ignore: cast_nullable_to_non_nullable
@@ -605,7 +611,10 @@ as String?,division: freezed == division ? _self.division : division // ignore: 
 as String?,startDate: freezed == startDate ? _self.startDate : startDate // ignore: cast_nullable_to_non_nullable
 as String?,endDate: freezed == endDate ? _self.endDate : endDate // ignore: cast_nullable_to_non_nullable
 as String?,divisionId: freezed == divisionId ? _self.divisionId : divisionId // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,serverIdentifierLabel: freezed == serverIdentifierLabel ? _self.serverIdentifierLabel : serverIdentifierLabel // ignore: cast_nullable_to_non_nullable
+as String?,usesStudyProgram: freezed == usesStudyProgram ? _self.usesStudyProgram : usesStudyProgram // ignore: cast_nullable_to_non_nullable
+as bool?,serverStudyProgramLabel: freezed == serverStudyProgramLabel ? _self.serverStudyProgramLabel : serverStudyProgramLabel // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

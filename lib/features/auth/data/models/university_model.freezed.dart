@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$University {
 
- int get id; String get name;
+ int get id; String get name;@JsonKey(name: 'identifier_label') String? get identifierLabel;
 /// Create a copy of University
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,16 +28,16 @@ $UniversityCopyWith<University> get copyWith => _$UniversityCopyWithImpl<Univers
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is University&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is University&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.identifierLabel, identifierLabel) || other.identifierLabel == identifierLabel));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,name);
+int get hashCode => Object.hash(runtimeType,id,name,identifierLabel);
 
 @override
 String toString() {
-  return 'University(id: $id, name: $name)';
+  return 'University(id: $id, name: $name, identifierLabel: $identifierLabel)';
 }
 
 
@@ -48,7 +48,7 @@ abstract mixin class $UniversityCopyWith<$Res>  {
   factory $UniversityCopyWith(University value, $Res Function(University) _then) = _$UniversityCopyWithImpl;
 @useResult
 $Res call({
- int id, String name
+ int id, String name,@JsonKey(name: 'identifier_label') String? identifierLabel
 });
 
 
@@ -65,11 +65,12 @@ class _$UniversityCopyWithImpl<$Res>
 
 /// Create a copy of University
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? identifierLabel = freezed,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String,
+as String,identifierLabel: freezed == identifierLabel ? _self.identifierLabel : identifierLabel // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -154,10 +155,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String name)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String name, @JsonKey(name: 'identifier_label')  String? identifierLabel)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _University() when $default != null:
-return $default(_that.id,_that.name);case _:
+return $default(_that.id,_that.name,_that.identifierLabel);case _:
   return orElse();
 
 }
@@ -175,10 +176,10 @@ return $default(_that.id,_that.name);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String name)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String name, @JsonKey(name: 'identifier_label')  String? identifierLabel)  $default,) {final _that = this;
 switch (_that) {
 case _University():
-return $default(_that.id,_that.name);case _:
+return $default(_that.id,_that.name,_that.identifierLabel);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -195,10 +196,10 @@ return $default(_that.id,_that.name);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String name)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String name, @JsonKey(name: 'identifier_label')  String? identifierLabel)?  $default,) {final _that = this;
 switch (_that) {
 case _University() when $default != null:
-return $default(_that.id,_that.name);case _:
+return $default(_that.id,_that.name,_that.identifierLabel);case _:
   return null;
 
 }
@@ -210,11 +211,12 @@ return $default(_that.id,_that.name);case _:
 @JsonSerializable()
 
 class _University implements University {
-  const _University({required this.id, required this.name});
+  const _University({required this.id, required this.name, @JsonKey(name: 'identifier_label') this.identifierLabel});
   factory _University.fromJson(Map<String, dynamic> json) => _$UniversityFromJson(json);
 
 @override final  int id;
 @override final  String name;
+@override@JsonKey(name: 'identifier_label') final  String? identifierLabel;
 
 /// Create a copy of University
 /// with the given fields replaced by the non-null parameter values.
@@ -229,16 +231,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _University&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _University&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.identifierLabel, identifierLabel) || other.identifierLabel == identifierLabel));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,name);
+int get hashCode => Object.hash(runtimeType,id,name,identifierLabel);
 
 @override
 String toString() {
-  return 'University(id: $id, name: $name)';
+  return 'University(id: $id, name: $name, identifierLabel: $identifierLabel)';
 }
 
 
@@ -249,7 +251,7 @@ abstract mixin class _$UniversityCopyWith<$Res> implements $UniversityCopyWith<$
   factory _$UniversityCopyWith(_University value, $Res Function(_University) _then) = __$UniversityCopyWithImpl;
 @override @useResult
 $Res call({
- int id, String name
+ int id, String name,@JsonKey(name: 'identifier_label') String? identifierLabel
 });
 
 
@@ -266,11 +268,12 @@ class __$UniversityCopyWithImpl<$Res>
 
 /// Create a copy of University
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? identifierLabel = freezed,}) {
   return _then(_University(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String,
+as String,identifierLabel: freezed == identifierLabel ? _self.identifierLabel : identifierLabel // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/error/app_exception.dart';
 import '../../../../shared/widgets/aura_snack_bar.dart';
 import '../../data/models/university_model.dart';
+import '../../data/models/user_model.dart';
 import '../providers/auth_notifier.dart';
 import '../providers/auth_state.dart';
 import '../providers/login_notifier.dart';
@@ -11,9 +12,10 @@ import '../providers/university_providers.dart';
 import 'login_style.dart';
 import 'university_picker.dart';
 
-/// The login form: university picker + NIM + password, wired to
+/// The login form: university picker + identifier + password, wired to
 /// [LoginNotifier]. Stateful so it can own the text controllers, the selected
-/// university, and the password-visibility toggle.
+/// university, and the password-visibility toggle. The identifier field is
+/// named after the chosen institution's type (NIM, NISN, Nomor Pekerja, ...).
 class LoginForm extends ConsumerStatefulWidget {
   const LoginForm({super.key});
 
@@ -23,6 +25,7 @@ class LoginForm extends ConsumerStatefulWidget {
 
 class _LoginFormState extends ConsumerState<LoginForm> {
   final _formKey = GlobalKey<FormState>();
+  final _nimFieldKey = GlobalKey<FormFieldState<String>>();
   final _nimController = TextEditingController();
   final _passwordController = TextEditingController();
 
@@ -54,6 +57,18 @@ class _LoginFormState extends ConsumerState<LoginForm> {
     super.dispose();
   }
 
+  /// Picks the institution. The identifier field is named after it; when the
+  /// field already shows its message, the message is checked again once the
+  /// field is rebuilt, so it names the new institution's identifier too.
+  void _changeUniversity(int? id) {
+    setState(() => _universityId = id);
+    if (_nimFieldKey.currentState?.hasError ?? false) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _nimFieldKey.currentState?.validate();
+      });
+    }
+  }
+
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
@@ -78,6 +93,14 @@ class _LoginFormState extends ConsumerState<LoginForm> {
       authProvider.select((state) => state.value is Authenticated),
     );
     final isSubmitting = loginState.isLoading || preparing;
+    // The identifier is named by the chosen institution's type (NIM, NISN,
+    // Nomor Pekerja, ...); "Nomor Identitas" until one is chosen, or when an
+    // older server does not say.
+    final identifierLabel = _identifierLabelFor(
+      universitiesAsync.value,
+      _universityId,
+    );
+    final identifierName = 'Username ($identifierLabel)';
 
     // Surface login failures as a SnackBar without rebuilding into an error UI.
     ref.listen<AsyncValue<void>>(loginProvider, (previous, next) {
@@ -100,25 +123,23 @@ class _LoginFormState extends ConsumerState<LoginForm> {
             universitiesAsync: universitiesAsync,
             value: _universityId,
             enabled: !isSubmitting,
-            onChanged: (id) => setState(() => _universityId = id),
+            onChanged: _changeUniversity,
             onRetry: () => ref.invalidate(universitiesProvider),
           ),
           const SizedBox(height: _fieldGap),
           Semantics(
-            label: 'Username (NIM/NISN)',
+            label: identifierName,
             child: TextFormField(
+              key: _nimFieldKey,
               controller: _nimController,
               enabled: !isSubmitting,
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
-                hint: _Placeholder(
-                  'Username (NIM/NISN)',
-                  enabled: !isSubmitting,
-                ),
+                hint: _Placeholder(identifierName, enabled: !isSubmitting),
                 prefixIcon: const _FieldIcon(Icons.badge_outlined),
               ),
               validator: (value) => (value == null || value.trim().isEmpty)
-                  ? 'Masukkan NIM/NISN Anda.'
+                  ? 'Masukkan $identifierLabel Anda.'
                   : null,
             ),
           ),
@@ -166,6 +187,19 @@ const double _fieldGap = 14;
 /// A field's name, shown inside it in place of the empty value; it never
 /// floats. Screen readers skip it and hear the [Semantics] label around the
 /// field instead, which stays when the field is filled.
+/// The name of the chosen institution's participant identifier, or "Nomor
+/// Identitas" before a choice or when the server does not give one.
+String _identifierLabelFor(List<University>? universities, int? id) {
+  final label = universities
+      ?.where((university) => university.id == id)
+      .firstOrNull
+      ?.identifierLabel
+      ?.trim();
+  return label == null || label.isEmpty
+      ? InstitutionType.genericIdentifierLabel
+      : label;
+}
+
 class _Placeholder extends StatelessWidget {
   const _Placeholder(this.text, {required this.enabled});
 

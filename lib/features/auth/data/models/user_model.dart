@@ -35,10 +35,16 @@ abstract class UserModel with _$UserModel {
 /// "Informasi Magang" screen.
 ///
 /// [nim] holds the participant's identifier as stored: a NIM (free text, such
-/// as `21/473857/PA/20504`) or a NISN (ten digits, leading zeros kept).
-/// [institutionType] says which one (see [InstitutionType]); it is null for a
-/// participant without an institution record, in an older API response and
-/// in a profile cached before the field existed.
+/// as `21/473857/PA/20504`), a NISN (ten digits, leading zeros kept) or the
+/// number another institution type uses (free text, leading zeros kept).
+/// [institutionType] is the type's code (see [InstitutionType]); it is null
+/// for a participant without an institution record, in an older API response
+/// and in a profile cached before the field existed.
+///
+/// [serverIdentifierLabel], [usesStudyProgram] and [serverStudyProgramLabel]
+/// are what the institution's type calls the identifier and whether the
+/// participant has a study program. They are null in an older API response
+/// and in a profile cached before them; see [InternInstitutionLabels].
 @freezed
 abstract class InternModel with _$InternModel {
   const factory InternModel({
@@ -54,39 +60,68 @@ abstract class InternModel with _$InternModel {
     @JsonKey(name: 'start_date') String? startDate,
     @JsonKey(name: 'end_date') String? endDate,
     @JsonKey(name: 'division_id') int? divisionId,
+    @JsonKey(name: 'identifier_label') String? serverIdentifierLabel,
+    @JsonKey(name: 'uses_study_program') bool? usesStudyProgram,
+    @JsonKey(name: 'study_program_label') String? serverStudyProgramLabel,
   }) = _InternModel;
 
   factory InternModel.fromJson(Map<String, dynamic> json) =>
       _$InternModelFromJson(json);
 }
 
-/// The `institution_type` values the backend sends.
+/// The built-in `institution_type` codes the backend sends, and the generic
+/// names. Administrators can add other types; the app learns their names from
+/// the server (`identifier_label`, `study_program_label`).
 abstract final class InstitutionType {
   /// Perguruan Tinggi: the participant has a NIM and a Program Studi.
   static const higherEducation = 'perguruan_tinggi';
 
   /// Sekolah (SMK, MAK, ...): the participant has a NISN and a Jurusan.
   static const school = 'sekolah';
+
+  /// The identifier's name while the institution's type is not known.
+  static const genericIdentifierLabel = 'Nomor Identitas';
+
+  /// The study program's name while the institution's type is not known.
+  static const genericStudyProgramLabel = 'Program Studi/Jurusan';
+
+  /// The study program's name at a type other than the built-in ones.
+  static const customStudyProgramLabel = 'Prodi/Jurusan';
 }
 
 /// What the participant's institution calls their identifier and study
-/// program, as the backend names them. While the type is unknown (null, or a
-/// value this app does not know) both names are given.
+/// program. The server's names come first; without them (an older server, or
+/// a profile cached before them) the built-in types keep their names and any
+/// other case gets the generic ones.
 extension InternInstitutionLabels on InternModel {
-  /// "NIM", "NISN", or "NIM/NISN" while the type is unknown.
-  String get identifierLabel => switch (institutionType) {
-    InstitutionType.higherEducation => 'NIM',
-    InstitutionType.school => 'NISN',
-    _ => 'NIM/NISN',
-  };
+  /// NIM, NISN or the name the institution's type sets (for example "Nomor
+  /// Pekerja"); "Nomor Identitas" while unknown.
+  String get identifierLabel {
+    final fromServer = serverIdentifierLabel?.trim();
+    if (fromServer != null && fromServer.isNotEmpty) return fromServer;
+    return switch (institutionType) {
+      InstitutionType.higherEducation => 'NIM',
+      InstitutionType.school => 'NISN',
+      _ => InstitutionType.genericIdentifierLabel,
+    };
+  }
 
-  /// "Program Studi", "Jurusan", or "Program Studi/Jurusan" while the type is
-  /// unknown.
-  String get studyProgramLabel => switch (institutionType) {
-    InstitutionType.higherEducation => 'Program Studi',
-    InstitutionType.school => 'Jurusan',
-    _ => 'Program Studi/Jurusan',
-  };
+  /// Whether the participant has a study program; true while unknown, as
+  /// before.
+  bool get showsStudyProgram => usesStudyProgram ?? true;
+
+  /// "Program Studi", "Jurusan" or "Prodi/Jurusan" for another type;
+  /// "Program Studi/Jurusan" while the type is unknown.
+  String get studyProgramLabel {
+    final fromServer = serverStudyProgramLabel?.trim();
+    if (fromServer != null && fromServer.isNotEmpty) return fromServer;
+    return switch (institutionType) {
+      InstitutionType.higherEducation => 'Program Studi',
+      InstitutionType.school => 'Jurusan',
+      null => InstitutionType.genericStudyProgramLabel,
+      _ => InstitutionType.customStudyProgramLabel,
+    };
+  }
 }
 
 /// Envelope for `GET /auth/me`, which wraps the user in a `data` key (Laravel
