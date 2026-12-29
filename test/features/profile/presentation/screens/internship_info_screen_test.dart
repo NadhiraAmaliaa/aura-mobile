@@ -239,16 +239,80 @@ void main() {
     expect(find.byIcon(Icons.lock_outline, skipOffstage: false), findsOne);
   });
 
+  testWidgets('a type without study programs leaves out that row', (
+    tester,
+  ) async {
+    await _pumpPage(
+      tester,
+      user: _intern.copyWith(
+        intern: _intern.intern!.copyWith(
+          nim: '00123A',
+          university: 'Pekerja Casual Regional I',
+          institutionType: 'pekerja_casual',
+          major: null,
+          serverIdentifierLabel: 'Nomor Pekerja',
+          usesStudyProgram: false,
+        ),
+      ),
+    );
+    expect(find.text('Nomor Pekerja'), findsOneWidget);
+    expect(find.text('00123A'), findsOneWidget);
+    for (final name in ['Program Studi', 'Jurusan', 'Prodi/Jurusan']) {
+      expect(find.text(name, skipOffstage: false), findsNothing);
+    }
+    expect(
+      find.byIcon(Icons.menu_book_outlined, skipOffstage: false),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('another type with study programs calls them Prodi/Jurusan', (
+    tester,
+  ) async {
+    await _pumpPage(
+      tester,
+      user: _intern.copyWith(
+        intern: _intern.intern!.copyWith(
+          nim: 'REG-0001',
+          institutionType: 'lembaga_pelatihan',
+          major: 'Mekanisasi Pertanian',
+          serverIdentifierLabel: 'Nomor Registrasi',
+          usesStudyProgram: true,
+          serverStudyProgramLabel: 'Prodi/Jurusan',
+        ),
+      ),
+    );
+    expect(find.text('Nomor Registrasi'), findsOneWidget);
+    expect(find.text('Prodi/Jurusan', skipOffstage: false), findsOneWidget);
+    expect(
+      find.text('Mekanisasi Pertanian', skipOffstage: false),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a profile cached before the type names keeps NIM and Program '
+      'Studi', (tester) async {
+    // _intern has the type code only, as the current app cached it.
+    await _pumpPage(tester);
+    expect(find.text('NIM'), findsOneWidget);
+    expect(find.text('Program Studi', skipOffstage: false), findsOneWidget);
+    expect(
+      find.text('Teknik Informatika', skipOffstage: false),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('missing details read as a dash', (tester) async {
     await _pumpPage(
       tester,
       user: const UserModel(id: 3, name: 'Aurelia Safanisa', role: 'intern'),
     );
     expect(find.text('Aurelia Safanisa'), findsOneWidget);
-    // NIM/NISN, Institusi Pendidikan, Program Studi/Jurusan, Program, Divisi,
-    // Periode and Status.
+    // Nomor Identitas, Institusi Pendidikan, Program Studi/Jurusan, Program,
+    // Divisi, Periode and Status.
     expect(find.text('-', skipOffstage: false), findsNWidgets(7));
-    expect(find.text('NIM/NISN', skipOffstage: false), findsOneWidget);
+    expect(find.text('Nomor Identitas', skipOffstage: false), findsOneWidget);
     expect(
       find.text('Program Studi/Jurusan', skipOffstage: false),
       findsOneWidget,
@@ -333,7 +397,7 @@ void main() {
           expect(card.center.dx, closeTo(viewport.width / 2, 0.5));
           // Long values wrap in full: nothing is cut short.
           expect(find.text(_long.name), findsOneWidget);
-          expect(find.text('NIM/NISN'), findsOneWidget);
+          expect(find.text('Nomor Identitas'), findsOneWidget);
           expect(
             find.text('Program Studi/Jurusan', skipOffstage: false),
             findsOneWidget,

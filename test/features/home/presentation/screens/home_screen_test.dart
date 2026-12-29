@@ -362,7 +362,7 @@ void main() {
 
   for (final (type, nim, shown) in [
     (InstitutionType.school, '0012345678', 'NISN: 0012345678'),
-    (null, '8005312', 'NIM/NISN: 8005312'),
+    (null, '8005312', 'Nomor Identitas: 8005312'),
   ]) {
     testWidgets('names the identifier "$shown" for institution type $type', (
       tester,
@@ -377,6 +377,23 @@ void main() {
       expect(find.text('NIM: $nim'), findsNothing);
     });
   }
+
+  testWidgets('names the identifier as the server names the type', (
+    tester,
+  ) async {
+    await _pumpHome(
+      tester,
+      user: _user.copyWith(
+        intern: _user.intern!.copyWith(
+          institutionType: 'pekerja_casual',
+          nim: '00123A',
+          serverIdentifierLabel: 'Nomor Pekerja',
+          usesStudyProgram: false,
+        ),
+      ),
+    );
+    expect(find.text('Nomor Pekerja: 00123A'), findsOneWidget);
+  });
 
   testWidgets('missing identity and attendance never become invented values', (
     tester,
@@ -1007,6 +1024,8 @@ void main() {
         status: 'active',
         division: 'Bagian Optimalisasi dan Pengembangan Operasional Regional',
         program: 'Program Magang',
+        // The longest identifier name an administrator can set (30).
+        serverIdentifierLabel: 'Nomor Registrasi Khusus Peserta',
       ),
     );
 
@@ -1132,8 +1151,8 @@ void main() {
           final card = find.byType(HomeOverviewCard);
           final texts = [
             longUser.name,
-            // No institution type: the longest name, "NIM/NISN".
-            'NIM/NISN: ${longUser.intern!.nim}',
+            // The longest identifier name, in full.
+            'Nomor Registrasi Khusus Peserta: ${longUser.intern!.nim}',
             longUser.intern!.division!,
             longUser.intern!.program!,
           ];

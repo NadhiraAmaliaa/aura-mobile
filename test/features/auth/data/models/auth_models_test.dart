@@ -1,4 +1,5 @@
 import 'package:aura_mobile/features/auth/data/models/auth_models.dart';
+import 'package:aura_mobile/features/auth/data/models/university_model.dart';
 import 'package:aura_mobile/features/auth/data/models/user_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -138,31 +139,187 @@ void main() {
       expect(intern.studyProgramLabel, 'Jurusan');
     });
 
-    test('no institution record (null): both names', () {
+    test('no institution record (null): the generic names', () {
       final intern = InternModel.fromJson(internJson(nim: '20304446'));
 
       expect(intern.institutionType, isNull);
-      expect(intern.identifierLabel, 'NIM/NISN');
+      expect(intern.identifierLabel, 'Nomor Identitas');
       expect(intern.studyProgramLabel, 'Program Studi/Jurusan');
+      expect(intern.showsStudyProgram, isTrue);
     });
 
-    test('an older response without the key: null, both names', () {
+    test('an older response without the key: null, the generic names', () {
       final intern = InternModel.fromJson(
         internJson(nim: '20304446', withType: false),
       );
 
       expect(intern.institutionType, isNull);
-      expect(intern.identifierLabel, 'NIM/NISN');
+      expect(intern.identifierLabel, 'Nomor Identitas');
       expect(intern.studyProgramLabel, 'Program Studi/Jurusan');
     });
 
-    test('a type this app does not know: both names', () {
+    test('a type this app does not know, without names from the server', () {
       final intern = InternModel.fromJson(
         internJson(nim: '20304446', institutionType: 'lainnya'),
       );
 
-      expect(intern.identifierLabel, 'NIM/NISN');
-      expect(intern.studyProgramLabel, 'Program Studi/Jurusan');
+      expect(intern.identifierLabel, 'Nomor Identitas');
+      expect(intern.studyProgramLabel, 'Prodi/Jurusan');
+      expect(intern.showsStudyProgram, isTrue);
+    });
+
+    test('an older response: no names from the server, study programs '
+        'used', () {
+      final intern = InternModel.fromJson(
+        internJson(
+          nim: '21/473857/PA/20504',
+          institutionType: InstitutionType.higherEducation,
+        ),
+      );
+
+      expect(intern.serverIdentifierLabel, isNull);
+      expect(intern.usesStudyProgram, isNull);
+      expect(intern.serverStudyProgramLabel, isNull);
+      expect(intern.showsStudyProgram, isTrue);
+    });
+  });
+
+  group('InternModel names from the server', () {
+    Map<String, dynamic> internJson({
+      required String nim,
+      required String institutionType,
+      Object? identifierLabel,
+      Object? usesStudyProgram,
+      Object? studyProgramLabel,
+    }) => <String, dynamic>{
+      'id': 10,
+      'nim': nim,
+      'status': 'active',
+      'university': 'Institusi',
+      'institution_type': institutionType,
+      'major': null,
+      'identifier_label': identifierLabel,
+      'uses_study_program': usesStudyProgram,
+      'study_program_label': studyProgramLabel,
+    };
+
+    test('a type without study programs: its identifier name, no study '
+        'program, the identifier kept as sent', () {
+      final intern = InternModel.fromJson(
+        internJson(
+          nim: '00123A',
+          institutionType: 'pekerja_casual',
+          identifierLabel: 'Nomor Pekerja',
+          usesStudyProgram: false,
+        ),
+      );
+
+      expect(intern.nim, '00123A');
+      expect(intern.identifierLabel, 'Nomor Pekerja');
+      expect(intern.showsStudyProgram, isFalse);
+      expect(intern.serverStudyProgramLabel, isNull);
+    });
+
+    test('a type with study programs: Prodi/Jurusan', () {
+      final intern = InternModel.fromJson(
+        internJson(
+          nim: 'REG-0001',
+          institutionType: 'lembaga_pelatihan',
+          identifierLabel: 'Nomor Registrasi',
+          usesStudyProgram: true,
+          studyProgramLabel: 'Prodi/Jurusan',
+        ),
+      );
+
+      expect(intern.identifierLabel, 'Nomor Registrasi');
+      expect(intern.showsStudyProgram, isTrue);
+      expect(intern.studyProgramLabel, 'Prodi/Jurusan');
+    });
+
+    test('the built-in types as the server names them', () {
+      final university = InternModel.fromJson(
+        internJson(
+          nim: '21/473857/PA/20504',
+          institutionType: InstitutionType.higherEducation,
+          identifierLabel: 'NIM',
+          usesStudyProgram: true,
+          studyProgramLabel: 'Program Studi',
+        ),
+      );
+      final school = InternModel.fromJson(
+        internJson(
+          nim: '0012345678',
+          institutionType: InstitutionType.school,
+          identifierLabel: 'NISN',
+          usesStudyProgram: true,
+          studyProgramLabel: 'Jurusan',
+        ),
+      );
+
+      expect(
+        [university.identifierLabel, university.studyProgramLabel],
+        ['NIM', 'Program Studi'],
+      );
+      expect(
+        [school.identifierLabel, school.studyProgramLabel],
+        ['NISN', 'Jurusan'],
+      );
+    });
+
+    test('blank names from the server fall back as if absent', () {
+      final intern = InternModel.fromJson(
+        internJson(
+          nim: '0012345678',
+          institutionType: InstitutionType.school,
+          identifierLabel: '  ',
+          studyProgramLabel: '',
+        ),
+      );
+
+      expect(intern.identifierLabel, 'NISN');
+      expect(intern.studyProgramLabel, 'Jurusan');
+    });
+
+    test('the names survive the cache round trip', () {
+      final intern = InternModel.fromJson(
+        internJson(
+          nim: '00123A',
+          institutionType: 'pekerja_casual',
+          identifierLabel: 'Nomor Pekerja',
+          usesStudyProgram: false,
+        ),
+      );
+
+      final cached = InternModel.fromJson(intern.toJson());
+
+      expect(cached, intern);
+      expect(cached.toJson()['identifier_label'], 'Nomor Pekerja');
+      expect(cached.toJson()['uses_study_program'], isFalse);
+    });
+  });
+
+  group('University.fromJson', () {
+    test('carries the identifier name when the server sends it', () {
+      final university = University.fromJson(<String, dynamic>{
+        'id': 3,
+        'name': 'Pekerja Casual Regional I',
+        'identifier_label': 'Nomor Pekerja',
+      });
+
+      expect(university.identifierLabel, 'Nomor Pekerja');
+    });
+
+    test('an older server sends id and name only', () {
+      final university = University.fromJson(<String, dynamic>{
+        'id': 1,
+        'name': 'Universitas Gadjah Mada',
+      });
+
+      expect(
+        university,
+        const University(id: 1, name: 'Universitas Gadjah Mada'),
+      );
+      expect(university.identifierLabel, isNull);
     });
   });
 

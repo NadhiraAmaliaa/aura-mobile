@@ -428,14 +428,25 @@ void main() {
     );
   });
 
-  for (final (type, nim, pill) in [
-    (InstitutionType.school, '0012345678', '0012345678 (NISN)'),
-    (null, '20304444', '20304444 (NIM/NISN)'),
+  for (final (type, serverLabel, nim, pill) in [
+    (InstitutionType.school, null, '0012345678', '0012345678 (NISN)'),
+    (null, null, '20304444', '20304444 (Nomor Identitas)'),
+    // The longest identifier name an administrator can set (30).
+    (
+      'balai_khusus',
+      'Nomor Registrasi Khusus Peserta',
+      '000777',
+      '000777 (Nomor Registrasi Khusus Peserta)',
+    ),
   ]) {
     testWidgets('names the identifier "$pill", also on a 320dp phone at 2x '
         'text', (tester) async {
       final user = _intern.copyWith(
-        intern: _intern.intern!.copyWith(institutionType: type, nim: nim),
+        intern: _intern.intern!.copyWith(
+          institutionType: type,
+          serverIdentifierLabel: serverLabel,
+          nim: nim,
+        ),
       );
       await _pumpProfile(tester, user: user);
       expect(find.text(pill), findsOneWidget);

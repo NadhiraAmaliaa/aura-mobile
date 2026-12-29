@@ -73,7 +73,7 @@ class _InternshipDetail extends StatelessWidget {
                 icon: Icons.badge_outlined,
                 tint: profilePastelBlue,
                 color: _blue,
-                label: intern?.identifierLabel ?? 'NIM/NISN',
+                label: intern?.identifierLabel ?? 'Nomor Identitas',
                 value: _orDash(intern?.nim),
               ),
               ProfileInfoRow(
@@ -83,13 +83,15 @@ class _InternshipDetail extends StatelessWidget {
                 label: 'Institusi Pendidikan',
                 value: _orDash(intern?.university),
               ),
-              ProfileInfoRow(
-                icon: Icons.menu_book_outlined,
-                tint: _greenTint,
-                color: _green,
-                label: intern?.studyProgramLabel ?? 'Program Studi/Jurusan',
-                value: _orDash(intern?.major),
-              ),
+              // Left out when the institution's type has no study programs.
+              if (intern?.showsStudyProgram ?? true)
+                ProfileInfoRow(
+                  icon: Icons.menu_book_outlined,
+                  tint: _greenTint,
+                  color: _green,
+                  label: intern?.studyProgramLabel ?? 'Program Studi/Jurusan',
+                  value: _orDash(intern?.major),
+                ),
             ],
           ),
           const SizedBox(height: profileSectionGap),

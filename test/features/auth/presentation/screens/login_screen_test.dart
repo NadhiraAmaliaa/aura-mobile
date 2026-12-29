@@ -50,6 +50,18 @@ const _manyUniversities = [
   University(id: 20, name: 'Universitas Lampung'),
 ];
 
+/// Institutions as a current server lists them, with the name of each one's
+/// identifier, and one from an older server without it.
+const _typedUniversities = [
+  University(id: 1, name: 'Universitas Gadjah Mada', identifierLabel: 'NIM'),
+  University(
+    id: 3,
+    name: 'Pekerja Casual Regional I',
+    identifierLabel: 'Nomor Pekerja',
+  ),
+  University(id: 2, name: 'Institut Teknologi Bandung'),
+];
+
 const _logo = 'assets/branding/aura_logo.png';
 const _illustration = 'assets/images/login/login_illustration.png';
 const _leaf = 'assets/images/login/login_leaf.png';
@@ -256,7 +268,7 @@ Future<void> _pickUniversity(WidgetTester tester, String name) async {
 
 Future<void> _enterCredentials(WidgetTester tester) async {
   await tester.enterText(
-    find.widgetWithText(TextFormField, 'Username (NIM/NISN)'),
+    find.widgetWithText(TextFormField, 'Username (Nomor Identitas)'),
     ' 1301223344 ',
   );
   await tester.enterText(
@@ -308,7 +320,7 @@ void main() {
 
     for (final label in [
       'Institusi Pendidikan',
-      'Username (NIM/NISN)',
+      'Username (Nomor Identitas)',
       'Password',
     ]) {
       expect(
@@ -360,7 +372,7 @@ void main() {
     // at its usual height.
     for (final name in [
       'Institusi Pendidikan',
-      'Username (NIM/NISN)',
+      'Username (Nomor Identitas)',
       'Password',
     ]) {
       final field = tester.getRect(_field(name));
@@ -399,7 +411,7 @@ void main() {
     await tester.tap(_button);
     await tester.pumpAndSettle();
     expect(find.text('Pilih institusi pendidikan Anda.'), findsOneWidget);
-    expect(find.text('Masukkan NIM/NISN Anda.'), findsOneWidget);
+    expect(find.text('Masukkan Nomor Identitas Anda.'), findsOneWidget);
     expect(find.text('Masukkan password Anda.'), findsOneWidget);
     expect(login.submissions, isEmpty);
     await _capturePreview(tester, 'login_errors');
@@ -438,7 +450,7 @@ void main() {
     await _pumpLogin(tester);
 
     for (final (name, preview) in [
-      ('Username (NIM/NISN)', 'login_focus_nim'),
+      ('Username (Nomor Identitas)', 'login_focus_nim'),
       ('Password', 'login_focus_password'),
     ]) {
       final input = find.widgetWithText(TextFormField, name);
@@ -490,7 +502,10 @@ void main() {
         hasTapAction: true,
       ),
     );
-    expect(label(input('Username (NIM/NISN)')), 'Username (NIM/NISN)');
+    expect(
+      label(input('Username (Nomor Identitas)')),
+      'Username (Nomor Identitas)',
+    );
     expect(label(input('Password')), 'Password');
 
     await _fillForm(tester);
@@ -502,7 +517,10 @@ void main() {
         isButton: true,
       ),
     );
-    expect(label(input('Username (NIM/NISN)')), 'Username (NIM/NISN)');
+    expect(
+      label(input('Username (Nomor Identitas)')),
+      'Username (Nomor Identitas)',
+    );
     expect(label(input('Password')), 'Password');
     semantics.dispose();
   });
@@ -722,8 +740,11 @@ void main() {
     tester,
   ) async {
     await _pumpLogin(tester);
-    // Coming from the NIM field, with its keyboard up.
-    final nim = find.widgetWithText(TextFormField, 'Username (NIM/NISN)');
+    // Coming from the identifier field, with its keyboard up.
+    final nim = find.widgetWithText(
+      TextFormField,
+      'Username (Nomor Identitas)',
+    );
     await tester.showKeyboard(nim);
     expect(tester.testTextInput.isVisible, isTrue);
     final field = tester.getRect(_university);
@@ -1087,4 +1108,85 @@ void main() {
       });
     }
   }
+
+  testWidgets('names the identifier after the chosen institution', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final login = await _pumpLogin(
+      tester,
+      universities: () async => _typedUniversities,
+    );
+    String spoken(String placeholder) => tester
+        .getSemantics(
+          find.descendant(
+            of: find.widgetWithText(TextFormField, placeholder),
+            matching: find.byType(EditableText),
+          ),
+        )
+        .label;
+
+    // Before a choice: the generic name.
+    expect(find.text('Username (Nomor Identitas)'), findsOneWidget);
+
+    await _pickUniversity(tester, 'Universitas Gadjah Mada');
+    expect(find.text('Username (NIM)'), findsOneWidget);
+    expect(spoken('Username (NIM)'), 'Username (NIM)');
+
+    await _pickUniversity(tester, 'Pekerja Casual Regional I');
+    expect(find.text('Username (Nomor Pekerja)'), findsOneWidget);
+    expect(find.text('Username (NIM)'), findsNothing);
+    expect(spoken('Username (Nomor Pekerja)'), 'Username (Nomor Pekerja)');
+
+    // An institution sent without the name (an older server).
+    await _pickUniversity(tester, 'Institut Teknologi Bandung');
+    expect(find.text('Username (Nomor Identitas)'), findsOneWidget);
+
+    expect(login.submissions, isEmpty);
+    semantics.dispose();
+  });
+
+  testWidgets('a shown identifier message follows the new institution', (
+    tester,
+  ) async {
+    final login = await _pumpLogin(
+      tester,
+      universities: () async => _typedUniversities,
+    );
+    await _pickUniversity(tester, 'Pekerja Casual Regional I');
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Password'),
+      'rahasia123',
+    );
+    await tester.tap(_button);
+    await tester.pumpAndSettle();
+    expect(find.text('Masukkan Nomor Pekerja Anda.'), findsOneWidget);
+
+    await _pickUniversity(tester, 'Universitas Gadjah Mada');
+    expect(find.text('Masukkan Nomor Pekerja Anda.'), findsNothing);
+    expect(find.text('Masukkan NIM Anda.'), findsOneWidget);
+
+    // Once filled, the next institution change clears the message, and the
+    // login sends the institution and the identifier as before.
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Username (NIM)'),
+      ' 00123A ',
+    );
+    await _pickUniversity(tester, 'Pekerja Casual Regional I');
+    expect(find.textContaining('Masukkan'), findsNothing);
+    await tester.tap(_button);
+    await tester.pumpAndSettle();
+    expect(login.submissions, [(3, '00123A', 'rahasia123')]);
+  });
+
+  testWidgets('changing the institution adds no message by itself', (
+    tester,
+  ) async {
+    await _pumpLogin(tester, universities: () async => _typedUniversities);
+    await _pickUniversity(tester, 'Universitas Gadjah Mada');
+    await _pickUniversity(tester, 'Pekerja Casual Regional I');
+
+    expect(find.textContaining('Masukkan'), findsNothing);
+    expect(find.text('Username (Nomor Pekerja)'), findsOneWidget);
+  });
 }

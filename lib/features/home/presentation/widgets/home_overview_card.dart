@@ -26,8 +26,8 @@ class HomeOverviewCard extends StatelessWidget {
   final String? avatarUrl;
   final String? nim;
 
-  /// What [nim] is called at the participant's institution: NIM, NISN, or
-  /// NIM/NISN while unknown.
+  /// What [nim] is called at the participant's institution: NIM, NISN, the
+  /// name its type sets, or "Nomor Identitas" while unknown.
   final String? identifierLabel;
   final String? division;
   final String? program;
@@ -36,7 +36,7 @@ class HomeOverviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final details = [
       if (nim != null && nim!.trim().isNotEmpty)
-        '${identifierLabel ?? 'NIM/NISN'}: $nim',
+        '${identifierLabel ?? 'Nomor Identitas'}: $nim',
       if (division != null && division!.trim().isNotEmpty) division!,
       if (program != null && program!.trim().isNotEmpty) program!,
     ];
